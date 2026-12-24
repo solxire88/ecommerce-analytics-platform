@@ -1,0 +1,14 @@
+# Copy to profiles.yml (gitignored) and adjust.
+# The DAGs run dbt with --profiles-dir . inside /opt/airflow/dbt.
+olist_platform:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: service-account
+      project: your-gcp-project-id
+      dataset: stg_olist
+      location: asia-southeast1
+      keyfile: /opt/airflow/credentials/dbt-key.json
+      threads: 4
+      timeout_seconds: 300

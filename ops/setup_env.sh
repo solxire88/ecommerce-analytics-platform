@@ -14,6 +14,6 @@ source .venv/bin/activate
 uv pip install -r requirements/base.txt
 
 # Quick import check
-python -c "import pandas, sqlalchemy, google.cloud.storage, dbt, great_expectations; print('OK')"
+python -c "import pandas, sqlalchemy, google.cloud.storage, dbt; print('OK')"
 
 echo "DONE"
