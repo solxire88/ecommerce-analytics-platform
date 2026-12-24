@@ -1,0 +1,37 @@
+# Environment and secrets
+.env
+credentials/
+*.json
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+
+# Data
+data/raw_csv/
+
+# dbt
+transformation/dbt/target/
+transformation/dbt/dbt_packages/
+transformation/dbt/logs/
+transformation/dbt/profiles.yml
+transformation/dbt/.user.yml
+
+# Airflow
+orchestration/airflow/logs/
+orchestration/airflow/config/*
+!orchestration/airflow/config/*.example
+
+# Terraform
+.terraform/
+infrastructure/terraform/state/
+*.tfstate
+*.tfstate.backup
+
+# Local tooling / scratch
+CLAUDE.md
+temp/
