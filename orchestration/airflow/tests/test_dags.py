@@ -1,4 +1,5 @@
 """Every DAG file must import cleanly and have the expected shape."""
+import sys
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,8 @@ pytest.importorskip("airflow")
 from airflow.models import DagBag  # noqa: E402
 
 DAGS = Path(__file__).resolve().parents[1] / "dags"
+# DAG files import "utils.dag_utils", which Airflow finds because the dags folder is on its path
+sys.path.insert(0, str(DAGS))
 
 
 @pytest.fixture(scope="module")
