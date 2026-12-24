@@ -8,12 +8,14 @@ Docker + Compose, a GCP project, a service account key for the pipeline account,
 cp .env.example .env      # fill GCP project, buckets, Postgres and Airflow values
 mkdir -p credentials      # put the service-account key here (gitignored)
 ```
-Set `GOOGLE_APPLICATION_CREDENTIALS` in `.env` to the container path of the key. `.env.example` is incomplete; compare with the variables read in `docker-compose.yml` and the DAGs.
+Set `GOOGLE_APPLICATION_CREDENTIALS` in `.env` to the container path of the key. `.env.example` lists every variable the stack reads, with commands to generate the Airflow keys.
 
-dbt needs a `profiles.yml` (not tracked). Point it at project `olist-platform`, dataset `stg_olist`/`mart_olist`, method `service-account` or `oauth`.
+```bash
+cp transformation/dbt/profiles.yml.example transformation/dbt/profiles.yml   # gitignored; edit project and key path
+```
 
 ## 2. Provision GCP
-See [infrastructure.md](infrastructure.md). Create the three service accounts first (`ops/setup_gcp.sh` is an empty placeholder, so use `gcloud iam service-accounts create` or the console); Terraform then creates buckets, datasets and IAM bindings.
+See [infrastructure.md](infrastructure.md). Run `GCP_PROJECT_ID=<project> ./ops/setup_gcp.sh` first to create the three service accounts; Terraform then creates buckets, datasets and IAM bindings.
 
 ## 3. Start the stack
 ```bash
@@ -35,6 +37,8 @@ python pipelines/load_gcs_to_bq.py  --date 2024-01-01
 cd transformation/dbt && dbt deps && dbt run && dbt test
 ```
 Add `--dry-run` to the Python scripts to preview.
+
+Run `./ops/validate_environment.sh` to check tools, files and settings.
 
 ## Verify
 - GCS has 8 `.parquet` files under `raw/olist/*/ingestion_date=<date>/`.

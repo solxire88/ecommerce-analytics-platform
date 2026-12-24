@@ -33,9 +33,9 @@ Eight source tables are ingested: `orders`, `customers`, `order_items`, `order_p
 ### 3. Transform — dbt (`transformation/dbt`)
 | Layer | Dataset | Materialization | Models |
 |---|---|---|---|
-| staging | `stg_olist` | view | 6 |
+| staging | `stg_olist` | view | 7 |
 | intermediate | (none) | ephemeral | 3 |
-| core | `mart_olist` | table | 3 dims + `dim_date`, 3 facts |
+| core | `mart_olist` | table | 4 dims (incl. `dim_date`), 4 facts |
 | serving | `mart_olist` | table | 3 marts |
 
 Staging renames columns, casts types, converts epoch-nanosecond Parquet timestamps to `TIMESTAMP`, and joins the category translation into products. Intermediate models are inlined into downstream SQL. See the [data dictionary](data-dictionary.md).
@@ -78,6 +78,5 @@ Scripts mount at `/opt/airflow/scripts`, dbt at `/opt/airflow/dbt`.
 ## Known limits
 - Full-table reload every run; no incremental ingestion.
 - Raw load keeps only the latest partition in BigQuery; history lives in GCS.
-- `order_reviews` and `geolocation` have no downstream models.
-- `ops/setup_gcp.sh` and `ops/validate_environment.sh` are empty; service accounts are created manually.
+- `geolocation` is not ingested; reviews only reach `fact_reviews`.
 - See [roadmap](../roadmap.md).

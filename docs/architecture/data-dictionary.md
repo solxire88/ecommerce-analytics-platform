@@ -15,6 +15,7 @@ Parquet loaded as-is. Timestamps arrive as epoch nanoseconds. Source typos `prod
 | `stg_payments` | payment | `order_id`, `payment_sequential`, `payment_type`, `payment_installments`, `payment_value` |
 | `stg_products` | product | `product_category` = English name, else original, else `unknown`; length typos fixed; photos qty, weight, dimensions |
 | `stg_sellers` | seller | zip prefix, city, state |
+| `stg_order_reviews` | review | `review_id`, `order_id`, `review_score`, comment title and message, `review_created_at`, `review_answered_at` |
 
 Timestamp conversion: `timestamp_micros(cast(x / 1000 as int64))`.
 
@@ -36,6 +37,9 @@ Timestamp conversion: `timestamp_micros(cast(x / 1000 as int64))`.
 
 ### fact_payments
 `order_id`, `payment_sequential`, `payment_type`, `payment_installments`, `payment_value`.
+
+### fact_reviews (one row per review)
+`review_id`, `order_id`, `review_score`, `review_created_at`, `review_answered_at`, `has_comment`.
 
 ### Dimensions
 | Table | Key | Attributes |

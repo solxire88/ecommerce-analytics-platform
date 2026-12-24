@@ -20,7 +20,7 @@ Code in `infrastructure/terraform/`. Modules: `gcs`, `bigquery`, `iam`.
 | `sa-dbt-dev` | `dataViewer` on `raw_olist`; `dataEditor` on stg/int/mart; project `jobUser`, `metadataViewer` |
 | `sa-metabase-dev` | `dataViewer` on `mart_olist`; project `jobUser` |
 
-Service accounts are read with `data` sources, so create them first by hand (gcloud or console); `ops/setup_gcp.sh` is an empty placeholder.
+Service accounts are read with `data` sources, so create them first with `GCP_PROJECT_ID=<project> ./ops/setup_gcp.sh`. It also enables the APIs and lets your user impersonate the pipeline account.
 
 ## Usage
 ```bash

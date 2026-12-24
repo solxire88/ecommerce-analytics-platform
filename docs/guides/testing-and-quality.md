@@ -1,6 +1,21 @@
 # Testing and quality
 
-## In place
+## Automated in CI (`.github/workflows/ci.yml`)
+
+| Job | What it checks |
+|---|---|
+| `python` | `ruff` lint and `pytest tests` |
+| `dags` | Installs Airflow 2.10.3 and runs `orchestration/airflow/tests`: every DAG imports, schedules and task order are right |
+| `dbt` | `dbt deps` and `dbt parse`, so refs, sources, macros and YAML all resolve |
+| `terraform` | `terraform fmt -check` and `terraform validate` |
+
+Run locally: `make lint`, `make test`, `make dbt-parse`.
+
+## Python tests (`tests/`)
+- `test_table_lists.py`: the table list and expected row counts match between the two scripts, the SQL schema and the dbt sources.
+- `test_postgres_to_gcs.py`: row-count tolerance (±2%), Parquet round trip, dry run does not touch GCS. Skipped when Google libraries are not installed.
+
+## Runtime checks
 
 | Check | Where | Behaviour |
 |---|---|---|
@@ -8,16 +23,21 @@
 | Load row count | `load_gcs_to_bq.py` | ≥ 98% of expected, else exit 1 |
 | GCS file presence | `olist_ingestion` task `validate_gcs_files` | all 8 files exist for the date |
 | BQ non-empty | `olist_load_bq` task `validate_bq_tables` | fails on zero rows |
-| Staging tests | `_staging__models.yml` | `unique` / `not_null` on keys, `not_null` on status |
-| Connectivity | `pipelines/check_connections.py --check postgres|gcs` | retries 3×, used by DAG pre-checks |
+| Connectivity | `pipelines/check_connections.py --check postgres\|gcs` | retries 3×, used by DAG pre-checks |
 
-Run dbt tests: `cd transformation/dbt && dbt test`.
+## dbt tests
+- Staging: `unique` / `not_null` on keys, `accepted_values` on order status and review score.
+- Core: `unique` / `not_null` on keys, `relationships` from `fact_order_items`, `fact_payments` and `fact_reviews` to their parents.
+- Serving: `accepted_values` on customer and value segments.
+- Singular tests in `transformation/dbt/tests`:
+  - `assert_revenue_consistency`: order value equals price plus freight, and order totals equal the sum of their items.
+  - `assert_orders_count_matches_raw`: order fact count equals raw order count.
+  - `assert_payments_not_negative`.
 
-## Not yet in place
-- dbt singular tests `assert_revenue_consistency` and `assert_orders_count_matches_raw` exist as empty files.
-- Macros `cents_to_dollars`, `safe_divide` and the cohort analysis are empty files.
-- Great Expectations checkpoints (placeholder files are empty).
-- Python tests: `tests/test_bq_schema.py`, `tests/test_pipeline_e2e.py` and the DAG import test are empty.
-- `order_reviews` has no staging model or tests.
-- Core and serving models have no schema tests (relationships, accepted values).
+Run: `make dbt-test`.
+
+## Not covered
+- No run against a live GCP project in CI (needs credentials).
+- No data-quality framework beyond dbt tests (Great Expectations is on the roadmap).
+- `dim_customer.customer_key` is a `customer_unique_id`, so it is not tested for uniqueness against `customer_id`.
 - Expected row counts are hard-coded to the static Olist dataset.

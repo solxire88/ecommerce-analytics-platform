@@ -79,9 +79,9 @@ Every step is idempotent. Rerunning a date overwrites the same GCS path, and the
 | Dataset | Built by | Contents |
 |---|---|---|
 | `raw_olist` | `load_gcs_to_bq.py` | 1:1 copy of the 8 source tables. Never edited. |
-| `stg_olist` | dbt (views) | 6 models: renamed, typed, timestamps converted from epoch nanoseconds |
+| `stg_olist` | dbt (views) | 7 models: renamed, typed, timestamps converted from epoch nanoseconds |
 | *(intermediate)* | dbt (ephemeral) | 3 models compiled into the marts as CTEs. No `int_olist` tables are created. |
-| `mart_olist` | dbt (tables) | 7 core dimension and fact tables, plus 3 serving tables for BI |
+| `mart_olist` | dbt (tables) | 8 core dimension and fact tables, plus 3 serving tables for BI |
 
 ## dbt lineage
 
@@ -100,6 +100,7 @@ flowchart LR
   s5[(products)]:::src --> stg_products:::stg
   s6[(product_category_translation)]:::src --> stg_products
   s7[(sellers)]:::src --> stg_sellers:::stg
+  s8[(order_reviews)]:::src --> stg_order_reviews:::stg
 
   stg_orders --> int_order_enriched:::int
   stg_customers --> int_order_enriched
@@ -111,6 +112,7 @@ flowchart LR
   int_payment_summary --> fact_orders
   stg_order_items --> fact_order_items:::core
   stg_payments --> fact_payments:::core
+  stg_order_reviews --> fact_reviews:::core
   int_customer_metrics --> dim_customer:::core
   stg_customers --> dim_customer
   stg_products --> dim_product:::core
@@ -125,7 +127,7 @@ flowchart LR
   dim_product --> mart_product_performance
 ```
 
-`dim_date` is generated from a date spine, not from source data. Singular reconciliation tests (`assert_revenue_consistency`, `assert_orders_count_matches_raw`) are stubbed as empty files and still need writing.
+`dim_date` is generated from a date spine, not from source data. Three singular tests reconcile the marts: `assert_revenue_consistency`, `assert_orders_count_matches_raw` and `assert_payments_not_negative`.
 
 ## Repository layout
 
@@ -136,23 +138,21 @@ ecommerce-analytics-platform/
 ├── orchestration/
 │   └── airflow/          DAGs (master + 3 stages), shared constants, Dockerfile, plugins
 ├── pipelines/            extract and load hops: postgres_to_gcs, load_gcs_to_bq,
-│   │                     load_csv_to_postgres, check_connections
-│   └── airbyte/          Airbyte definitions (planned, not wired)
+│                         load_csv_to_postgres, check_connections
 ├── transformation/
 │   └── dbt/              models/ (staging, intermediate, marts), macros, tests, analyses
-├── quality/
-│   └── great_expectations/   checkpoints and config (planned, not wired)
 ├── database/             init_schema.sql for the source Postgres
 ├── requirements/         base, airflow and dbt pins kept apart so they do not collide
-├── ops/                  GCP setup, environment validation, one-off scaffolding scripts
-├── tests/                placeholder test files
-├── docs/                 images/, plans, runbooks (mostly placeholders)
+├── ops/                  GCP setup, environment validation, local environment setup
+├── tests/                Python tests (table lists, row-count check, Parquet)
+├── docs/                 architecture, guides, ADRs, runbooks, roadmap
+├── .github/workflows/    CI: lint, tests, DAG import, dbt parse, terraform validate
 └── docker-compose.yml    local runtime; wires the folders above together
 ```
 
 Why it is laid out this way:
 
-- **Folders named by job, not by tool.** `infrastructure/`, `orchestration/`, `transformation/`, `pipelines/` and `quality/` each answer one question (where does it run, when, how is data shaped, how does it move, is it correct), so a tool can be swapped without renaming the layout.
+- **Folders named by job, not by tool.** `infrastructure/`, `orchestration/`, `transformation/`, and `pipelines/` each answer one question (where does it run, when, how is data shaped, how does it move, is it correct), so a tool can be swapped without renaming the layout.
 - **Logic stays out of the scheduler.** DAGs only call `pipelines/` and `transformation/dbt/`, so every step also runs from a laptop with `--dry-run` or `--date`.
 - **Folder equals dbt layer.** `dbt_project.yml` sets materialization and dataset per folder, so where a model lives decides how it is built.
 
@@ -164,11 +164,11 @@ Prerequisites: Docker with Compose, Python 3.11, a GCP project, Terraform 1.6+, 
 # 1. Cloud resources
 cd infrastructure/terraform && terraform init && terraform apply -var-file=environments/dev.tfvars && cd ../..
 
-# 2. Environment: copy and fill in. docker-compose.yml needs more variables than
-#    .env.example lists (Airflow Fernet and secret keys, DB users and passwords,
-#    admin login, POSTGRES_*, GCS_BUCKET_RAW, BQ_DATASET_RAW).
+# 2. Environment: copy and fill in both files
 cp .env.example .env
-# Put the service-account key in ./credentials/ (gitignored) and create transformation/dbt/profiles.yml.
+cp transformation/dbt/profiles.yml.example transformation/dbt/profiles.yml
+# Put the service-account keys in ./credentials/ (gitignored), then check the setup:
+./ops/validate_environment.sh
 
 # 3. Local services: Airflow UI on http://localhost:8080, source Postgres on :5433
 docker compose up -d
@@ -199,15 +199,14 @@ Run a single dbt test with `dbt test --select <test_name> --profiles-dir .`.
 |---|---|
 | Postgres, extract, load, dbt, Airflow DAGs, Terraform, Compose | Implemented |
 | dbt generic tests on staging keys, row-count check after load | Implemented |
-| `order_reviews` | Loaded to `raw_olist` but has no staging model yet |
-| Great Expectations (raw and mart checkpoints) | Planned. Files exist but are empty and no DAG calls them |
-| Airbyte | Planned. Definitions are empty; the Python script does this job today |
-| Metabase dashboards | Planned. Not in `docker-compose.yml` |
-| Python tests (`tests/`, `orchestration/airflow/tests/`) | Empty placeholders |
-| Alerting, CI/CD, incremental models | Not started |
-| Runbooks, ADRs, data dictionary | Empty placeholders |
+| Staging, core and serving models for all 8 source tables, with schema and singular tests | Implemented |
+| Python tests, DAG import tests, GitHub Actions CI | Implemented |
+| Docs: architecture, data dictionary, ADRs, runbooks, setup guides | Implemented |
+| End-to-end run against a live GCP project | Not verified yet |
+| Great Expectations, Airbyte, Metabase dashboards | Planned. Not in the repo yet |
+| Alerting, incremental models | Not started |
 
 ## Notes
 
-- No `LICENSE` file is present in the repository.
+- Released under the [MIT License](LICENSE).
 - The Olist dataset is published by Olist on Kaggle; check its terms before redistributing the data.

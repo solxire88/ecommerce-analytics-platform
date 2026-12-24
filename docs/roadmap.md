@@ -2,26 +2,25 @@
 
 ## Built
 - PostgreSQL → GCS → BigQuery batch pipeline
-- Airflow master/child DAGs, daily schedule
-- dbt: 6 staging, 3 intermediate, 7 core, 3 serving models, schema tests on staging keys
-- Terraform for buckets, datasets, IAM
+- Airflow master and child DAGs, daily schedule
+- dbt: 7 staging, 3 intermediate, 8 core, 3 serving models, schema and singular tests, macros
+- Terraform for buckets, datasets, IAM, plus `ops/` scripts for GCP setup and environment checks
 - Docker Compose local environment
+- Python and DAG tests, GitHub Actions CI
+- Docs, ADRs, runbooks, MIT license
 
 ## Next
 | Item | Why |
 |---|---|
-| `stg_order_reviews` + review mart | `order_reviews` is ingested but unused |
-| `profiles.yml.example`, complete `.env.example` | first-run friction |
-| Schema tests on marts (relationships, accepted values) | core models are untested |
-| DAG import test, script unit tests | `tests/` is empty |
-| `generate_date_spine.sql` or remove it | empty file |
-| Remove or use `int_olist` and processed bucket | provisioned, unused |
-| CI: lint, `dbt parse`, DAG import | no automation yet |
-| Add LICENSE | none present |
-| Fill empty files: singular tests, macros, `ops/setup_gcp.sh`, `ops/validate_environment.sh` | placeholders only |
+| Run end to end on a live GCP project and capture screenshots | Proof for the README; not done yet |
+| Use or remove `int_olist` and the processed bucket | Provisioned, unused |
+| Fix `dim_customer` grain (one row per `customer_unique_id`) | Currently one row per `customer_id` |
+| Review mart (score by category, delivery vs score) | `fact_reviews` has no serving model |
 
 ## Later
 - Great Expectations checkpoints
 - Incremental loads for a growing source
 - Metabase dashboards on `mart_olist`
+- Airbyte as an ingestion option
 - Production Terraform backend in GCS
+- Alerting on DAG failure

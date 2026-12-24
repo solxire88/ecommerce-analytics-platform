@@ -6,7 +6,7 @@ Status: accepted
 The project first planned Airbyte for Postgres to GCS. For a small, static, single-source dataset it adds a heavy deployment.
 
 ## Decision
-Ingestion is a ~200-line Python script. Airbyte placeholder files remain in the repo, empty.
+Ingestion is a ~200-line Python script. Airbyte is listed on the roadmap, not in the repo.
 
 ## Consequences
 - Fewer moving parts and simple local runs.
