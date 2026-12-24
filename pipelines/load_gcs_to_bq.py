@@ -2,7 +2,10 @@
 
 Each run replaces the table (WRITE_TRUNCATE), so it is safe to re-run.
 """
-import argparse, logging, os, sys
+import argparse
+import logging
+import os
+import sys
 from datetime import date
 from dotenv import load_dotenv
 from google.cloud import bigquery

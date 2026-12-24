@@ -3,7 +3,7 @@ import os
 from datetime import datetime
 from airflow.decorators import dag, task
 from airflow.operators.bash import BashOperator
-from utils.dag_utils import DEFAULT_ARGS, MANUAL_SCHEDULE, SCRIPTS_DIR
+from utils.dag_utils import DEFAULT_ARGS, MANUAL_SCHEDULE
 
 @dag(
     dag_id="olist_load_bq",

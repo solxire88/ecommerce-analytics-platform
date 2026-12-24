@@ -14,8 +14,7 @@ import io
 import logging
 import os
 import sys
-from datetime import date, datetime
-from pathlib import Path
+from datetime import date
 
 import pandas as pd
 import psycopg2
@@ -164,7 +163,7 @@ def ingest_table(
             return result
 
         # Convert
-        log.info(f"  Converting to Parquet (snappy compression)...")
+        log.info("  Converting to Parquet (snappy compression)...")
         parquet_bytes = df_to_parquet_bytes(df)
         log.info(f"  → {len(parquet_bytes) / 1024 / 1024:.1f} MB")
 

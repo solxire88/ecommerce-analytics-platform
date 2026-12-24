@@ -2,7 +2,6 @@ from __future__ import annotations
 from datetime import datetime
 from airflow.decorators import dag
 from airflow.operators.trigger_dagrun import TriggerDagRunOperator
-from airflow.sensors.external_task import ExternalTaskSensor
 from utils.dag_utils import DEFAULT_ARGS, DAILY_SCHEDULE, DAG_INGESTION, DAG_LOAD_BQ, DAG_DBT
 
 @dag(

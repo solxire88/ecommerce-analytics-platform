@@ -23,8 +23,6 @@ transformation/dbt/.user.yml
 
 # Airflow
 orchestration/airflow/logs/
-orchestration/airflow/config/*
-!orchestration/airflow/config/*.example
 
 # Terraform
 .terraform/

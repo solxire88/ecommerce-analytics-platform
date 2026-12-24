@@ -1,4 +1,8 @@
-import argparse, os, sys, time, logging
+import argparse
+import os
+import sys
+import time
+import logging
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
