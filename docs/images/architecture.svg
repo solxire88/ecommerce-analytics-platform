@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-labelledby="t d" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">Olist data platform architecture</title>
+<desc id="d">Airflow triggers a daily run: Postgres is extracted by a Python script to Cloud Storage as Parquet, loaded into BigQuery raw_olist, then dbt builds staging and mart datasets. Terraform and Docker Compose underpin it. Great Expectations, Airbyte and Metabase are planned.</desc>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0E7C86"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#B45309"/></marker>
+<marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#55606E"/></marker>
+</defs>
+<rect width="1200" height="640" fill="#F6F7F9"/>
+
+<!-- Airflow band -->
+<rect x="40" y="24" width="1120" height="76" rx="14" fill="#E3F3F4" stroke="#0E7C86" stroke-width="2"/>
+<text x="64" y="56" font-size="20" font-weight="700" fill="#14181F">Apache Airflow 2.10</text>
+<text x="64" y="80" font-size="14" fill="#3A4350">olist_master · daily 02:00 → olist_ingestion → olist_load_bq → olist_dbt (each waits for the previous)</text>
+<g stroke="#55606E" stroke-width="2" stroke-dasharray="5 5" fill="none">
+<path d="M307 100 V153" marker-end="url(#k)"/><path d="M691 100 V153" marker-end="url(#k)"/><path d="M1000 100 V138" marker-end="url(#k)"/>
+</g>
+<text x="316" y="132" font-size="12" fill="#3A4350">BashOperator</text>
+<text x="700" y="132" font-size="12" fill="#3A4350">BashOperator</text>
+<text x="1009" y="124" font-size="12" fill="#3A4350">BashOperator</text>
+
+<!-- Data path nodes -->
+<g stroke="#C9CFD8" stroke-width="2" fill="#fff">
+<rect x="40" y="155" width="150" height="110" rx="12"/><rect x="232" y="155" width="150" height="110" rx="12"/>
+<rect x="424" y="155" width="150" height="110" rx="12"/><rect x="616" y="155" width="150" height="110" rx="12"/>
+</g>
+<g text-anchor="middle" fill="#14181F">
+<text x="115" y="198" font-size="16" font-weight="700">PostgreSQL 15</text><text x="115" y="222" font-size="13" fill="#3A4350">schema olist</text><text x="115" y="241" font-size="13" fill="#3A4350">8 source tables</text>
+<text x="307" y="198" font-size="15" font-weight="700">postgres_to_gcs.py</text><text x="307" y="222" font-size="13" fill="#3A4350">psycopg2 · pandas</text><text x="307" y="241" font-size="13" fill="#3A4350">pyarrow</text>
+<text x="499" y="198" font-size="16" font-weight="700">Cloud Storage</text><text x="499" y="222" font-size="13" fill="#3A4350">Parquet, partitioned</text><text x="499" y="241" font-size="13" fill="#3A4350">by ingestion_date</text>
+<text x="691" y="198" font-size="15" font-weight="700">load_gcs_to_bq.py</text><text x="691" y="222" font-size="13" fill="#3A4350">BigQuery load job</text><text x="691" y="241" font-size="13" fill="#3A4350">WRITE_TRUNCATE</text>
+</g>
+<g stroke="#0E7C86" stroke-width="2.5" fill="none">
+<path d="M190 210 H228" marker-end="url(#a)"/><path d="M382 210 H420" marker-end="url(#a)"/><path d="M574 210 H612" marker-end="url(#a)"/><path d="M766 210 H822" marker-end="url(#a)"/>
+</g>
+<g font-size="12" fill="#0B6770" text-anchor="middle" font-family="'JetBrains Mono', Menlo, monospace">
+<text x="209" y="200">SQL</text><text x="401" y="200">.parquet</text><text x="593" y="200">gs://</text>
+</g>
+
+<!-- BigQuery group -->
+<rect x="808" y="138" width="352" height="296" rx="14" fill="#fff" stroke="#C9CFD8" stroke-width="2"/>
+<text x="828" y="166" font-size="17" font-weight="700" fill="#14181F">BigQuery</text>
+<g stroke="#0E7C86" stroke-width="2" fill="#E3F3F4">
+<rect x="828" y="182" width="312" height="56" rx="10"/><rect x="828" y="270" width="312" height="56" rx="10"/><rect x="828" y="358" width="312" height="56" rx="10"/>
+</g>
+<g fill="#14181F"><text x="846" y="206" font-size="15" font-weight="700" font-family="'JetBrains Mono', Menlo, monospace">raw_olist</text><text x="846" y="226" font-size="13" fill="#3A4350">1:1 mirror of the 8 tables</text>
+<text x="846" y="294" font-size="15" font-weight="700" font-family="'JetBrains Mono', Menlo, monospace">stg_olist</text><text x="846" y="314" font-size="13" fill="#3A4350">6 staging views: typed, renamed</text>
+<text x="846" y="382" font-size="15" font-weight="700" font-family="'JetBrains Mono', Menlo, monospace">mart_olist</text><text x="846" y="402" font-size="13" fill="#3A4350">star schema + 3 serving tables</text></g>
+<g stroke="#0E7C86" stroke-width="2.5" fill="none"><path d="M984 238 V268" marker-end="url(#a)"/><path d="M984 326 V356" marker-end="url(#a)"/></g>
+<g font-size="13" font-weight="600" fill="#0B6770"><text x="996" y="258">dbt run staging</text><text x="996" y="346">dbt run marts</text></g>
+
+<!-- Planned (dashed) -->
+<g stroke="#B45309" stroke-width="2" stroke-dasharray="7 5" fill="#FFF8EE">
+<rect x="232" y="318" width="150" height="62" rx="10"/><rect x="424" y="318" width="342" height="62" rx="10"/><rect x="828" y="452" width="312" height="52" rx="10"/>
+</g>
+<g fill="#92400E" text-anchor="middle"><text x="307" y="344" font-size="14" font-weight="700">Airbyte</text><text x="307" y="364" font-size="12">planned, replaces script</text>
+<text x="595" y="344" font-size="14" font-weight="700">Great Expectations</text><text x="595" y="364" font-size="12">planned, raw + mart checkpoints</text>
+<text x="984" y="475" font-size="14" font-weight="700">Metabase</text><text x="984" y="494" font-size="12">planned, dashboards on mart_olist</text></g>
+<g stroke="#B45309" stroke-width="2" stroke-dasharray="5 4" fill="none"><path d="M984 414 V450" marker-end="url(#g)"/><path d="M307 318 V268" marker-end="url(#g)"/></g>
+
+<!-- Infra band -->
+<rect x="40" y="540" width="560" height="64" rx="12" fill="#fff" stroke="#C9CFD8" stroke-width="2"/>
+<text x="60" y="568" font-size="16" font-weight="700" fill="#14181F">Terraform</text>
+<text x="60" y="590" font-size="13" fill="#3A4350">creates GCS buckets, BigQuery datasets, IAM service account</text>
+<rect x="620" y="540" width="540" height="64" rx="12" fill="#fff" stroke="#C9CFD8" stroke-width="2"/>
+<text x="640" y="568" font-size="16" font-weight="700" fill="#14181F">Docker Compose</text>
+<text x="640" y="590" font-size="13" fill="#3A4350">source Postgres, Airflow metadata DB, init, webserver, scheduler</text>
+<g stroke="#55606E" stroke-width="2" stroke-dasharray="5 5" fill="none"><path d="M499 540 V270" opacity="0"/></g>
+</svg>
