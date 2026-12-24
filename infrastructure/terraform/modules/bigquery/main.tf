@@ -1,7 +1,7 @@
 # One dataset per name in dataset_ids (raw, staging, intermediate, mart).
 
 resource "google_bigquery_dataset" "layers" {
-  for_each   = toset(var.dataset_ids)
+  for_each = toset(var.dataset_ids)
 
   project    = var.project_id
   dataset_id = each.key
