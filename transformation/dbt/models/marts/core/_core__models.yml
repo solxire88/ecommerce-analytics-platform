@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: dim_customer
+    description: Customer dimension with lifetime metrics
+    columns:
+      - name: customer_key
+        tests: [not_null]
+
+  - name: dim_product
+    description: Product dimension
+    columns:
+      - name: product_key
+        tests: [unique, not_null]
+
+  - name: dim_seller
+    description: Seller dimension
+    columns:
+      - name: seller_key
+        tests: [unique, not_null]
+
+  - name: dim_date
+    description: Date dimension 2016-2019
+    columns:
+      - name: date_actual
+        tests: [unique, not_null]
+
+  - name: fact_orders
+    description: Order fact table (grain = one row per order)
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+
+  - name: fact_order_items
+    description: Order items fact (grain = one row per order item)
+    columns:
+      - name: order_id
+        tests: [not_null]
+
+  - name: fact_payments
+    description: Payment fact
+    columns:
+      - name: order_id
+        tests: [not_null]
