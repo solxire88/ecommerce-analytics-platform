@@ -5,40 +5,57 @@ models:
     description: Cleaned orders from raw layer
     columns:
       - name: order_id
-        tests: [unique, not_null]
+        data_tests: [unique, not_null]
       - name: customer_id
-        tests: [not_null]
+        data_tests: [not_null]
       - name: order_status
-        tests: [not_null]
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [created, approved, invoiced, processing, shipped, delivered, unavailable, canceled]
 
   - name: stg_customers
     description: Cleaned customers
     columns:
       - name: customer_id
-        tests: [unique, not_null]
+        data_tests: [unique, not_null]
 
   - name: stg_order_items
     description: Cleaned order items
     columns:
       - name: order_id
-        tests: [not_null]
+        data_tests: [not_null]
       - name: order_item_id
-        tests: [not_null]
+        data_tests: [not_null]
 
   - name: stg_payments
     description: Cleaned order payments
     columns:
       - name: order_id
-        tests: [not_null]
+        data_tests: [not_null]
 
   - name: stg_products
     description: Cleaned products
     columns:
       - name: product_id
-        tests: [unique, not_null]
+        data_tests: [unique, not_null]
 
   - name: stg_sellers
     description: Cleaned sellers
     columns:
       - name: seller_id
-        tests: [unique, not_null]
+        data_tests: [unique, not_null]
+
+  - name: stg_order_reviews
+    description: Cleaned order reviews
+    columns:
+      - name: review_id
+        data_tests: [not_null]
+      - name: order_id
+        data_tests: [not_null]
+      - name: review_score
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4, 5]
+              quote: false

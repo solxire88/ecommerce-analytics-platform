@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: mart_sales_summary
+    description: Sales per month
+    columns:
+      - name: order_month
+        data_tests: [unique, not_null]
+
+  - name: mart_product_performance
+    description: Revenue and volume per category and product, delivered orders only
+    columns:
+      - name: product_category
+        data_tests: [not_null]
+
+  - name: mart_customer_intelligence
+    description: Customer segments by order count and spend
+    columns:
+      - name: customer_key
+        data_tests: [not_null]
+      - name: customer_segment
+        data_tests:
+          - accepted_values:
+              values: [Champion, Loyal, Returning, One-time]
+      - name: value_segment
+        data_tests:
+          - accepted_values:
+              values: [High Value, Mid Value, Low Value]
