@@ -5,7 +5,7 @@
 # Data Processing
 pandas==2.2.3
 pyarrow==17.0.0            # Parquet files
-numpy==1.26.4              # must stay below 2.0 for great-expectations
+numpy==1.26.4
 
 
 # Postgresql
@@ -26,13 +26,10 @@ dbt-core==1.8.9
 dbt-bigquery==1.8.3
 
 
-# Great Expectations
-great-expectations==0.18.21
-
-
 # Testing
 pytest==8.3.4
 pytest-mock==3.14.0
+ruff==0.4.3
 
 
 # Dev Utilities
