@@ -1,0 +1,9 @@
+version: 2
+
+models:
+  - name: int_order_enriched
+    description: Orders enriched with customer and item data
+  - name: int_payment_summary
+    description: Payment aggregates per order
+  - name: int_customer_metrics
+    description: Lifetime metrics per unique customer
