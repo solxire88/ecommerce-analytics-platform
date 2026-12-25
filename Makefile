@@ -1,4 +1,4 @@
-.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build
+.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build ask
 
 DATE ?= $(shell date +%F)
 
@@ -21,6 +21,7 @@ help:
 	@echo "  make local-install  install dbt with DuckDB"
 	@echo "  make local-load     CSVs to data/olist.duckdb"
 	@echo "  make local-build    build and test all models on DuckDB"
+	@echo "  make ask            ask the data a question (Q=\"...\")"
 
 install:
 	./ops/setup_env.sh
@@ -63,3 +64,7 @@ local-load:
 
 local-build:
 	cd transformation/dbt && dbt build --profiles-dir . --target local
+
+# the shell reads Q from the environment, so quotes in a question are safe
+ask:
+	python -m assistant "$$Q"
