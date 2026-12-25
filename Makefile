@@ -1,4 +1,4 @@
-.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test
+.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build
 
 DATE ?= $(shell date +%F)
 
@@ -16,6 +16,11 @@ help:
 	@echo "  make load       GCS to BigQuery      (DATE=YYYY-MM-DD)"
 	@echo "  make dbt-run    build all dbt models"
 	@echo "  make dbt-test   run all dbt tests"
+	@echo ""
+	@echo "Without GCP:"
+	@echo "  make local-install  install dbt with DuckDB"
+	@echo "  make local-load     CSVs to data/olist.duckdb"
+	@echo "  make local-build    build and test all models on DuckDB"
 
 install:
 	./ops/setup_env.sh
@@ -49,3 +54,12 @@ dbt-run:
 
 dbt-test:
 	cd transformation/dbt && dbt test --profiles-dir .
+
+local-install:
+	pip install -r requirements/local.txt
+
+local-load:
+	python pipelines/load_csv_to_duckdb.py
+
+local-build:
+	cd transformation/dbt && dbt build --profiles-dir . --target local

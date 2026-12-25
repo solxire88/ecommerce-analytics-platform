@@ -13,6 +13,7 @@ __pycache__/
 
 # Data
 data/raw_csv/
+data/*.duckdb*
 
 # dbt
 transformation/dbt/target/

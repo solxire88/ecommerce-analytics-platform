@@ -12,3 +12,18 @@ olist_platform:
       keyfile: /opt/airflow/credentials/dbt-key.json
       threads: 4
       timeout_seconds: 300
+    # No GCP needed: dbt build --profiles-dir . --target local
+    local:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../../data/olist.duckdb') }}"
+      schema: stg_olist
+      threads: 4
+    # BigQuery sandbox (no billing): sign in with gcloud, then dbt build --profiles-dir . --target sandbox
+    sandbox:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT_ID', 'your-gcp-project-id') }}"
+      dataset: stg_olist
+      location: "{{ env_var('BQ_LOCATION', 'asia-southeast1') }}"
+      threads: 4
+      timeout_seconds: 300

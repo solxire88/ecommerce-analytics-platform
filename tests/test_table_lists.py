@@ -48,3 +48,9 @@ def test_tables_are_declared_as_dbt_sources():
     sources = yaml.safe_load(path.read_text())["sources"][0]["tables"]
     declared = {t["name"] for t in sources}
     assert declared == set(_list_after("pipelines/postgres_to_gcs.py", "TABLES"))
+
+
+def test_local_loader_covers_the_same_tables():
+    text = (ROOT / "pipelines/load_csv_to_duckdb.py").read_text()
+    loaded = re.findall(r'^    "([a-z_]+)": \(', text, re.M)
+    assert sorted(loaded) == sorted(_list_after("pipelines/postgres_to_gcs.py", "TABLES"))
