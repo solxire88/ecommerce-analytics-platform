@@ -12,6 +12,7 @@
 Run locally: `make lint`, `make test`, `make dbt-parse`.
 
 ## Python tests (`tests/`)
+- `test_metabase_dashboard.py`: cards fit the grid, each query reads one existing mart, filters are declared and used.
 - `test_table_lists.py`: the table list and expected row counts match between the two scripts, the SQL schema and the dbt sources.
 - `test_postgres_to_gcs.py`: row-count tolerance (±2%), Parquet round trip, dry run does not touch GCS. Skipped when Google libraries are not installed.
 
@@ -28,11 +29,12 @@ Run locally: `make lint`, `make test`, `make dbt-parse`.
 ## dbt tests
 - Staging: `unique` / `not_null` on keys, `accepted_values` on order status and review score.
 - Core: `unique` / `not_null` on keys, `relationships` from `fact_order_items`, `fact_payments` and `fact_reviews` to their parents.
-- Serving: `accepted_values` on customer and value segments.
+- Serving: `accepted_values` on segments, seller status, payment type and order flags; `unique` / `not_null` on keys; `relationships` from items and payments to `mart_orders`.
 - Singular tests in `transformation/dbt/tests`:
   - `assert_revenue_consistency`: order value equals price plus freight, and order totals equal the sum of their items.
   - `assert_orders_count_matches_raw`: order fact count equals raw order count.
   - `assert_payments_not_negative`.
+  - `assert_dashboard_marts_reconcile`: the dashboard marts agree with the core facts and with each other.
 
 Run: `make dbt-test`.
 

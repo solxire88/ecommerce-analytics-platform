@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-labelledby="t d" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
 <title id="t">Olist data platform architecture</title>
-<desc id="d">Airflow triggers a daily run: Postgres is extracted by a Python script to Cloud Storage as Parquet, loaded into BigQuery raw_olist, then dbt builds staging and mart datasets. Terraform and Docker Compose underpin it. Great Expectations, Airbyte and Metabase are planned.</desc>
+<desc id="d">Airflow triggers a daily run: Postgres is extracted by a Python script to Cloud Storage as Parquet, loaded into BigQuery raw_olist, then dbt builds staging and mart datasets. Terraform and Docker Compose underpin it. Metabase dashboards read the marts. Great Expectations and Airbyte are planned.</desc>
 <defs>
 <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0E7C86"/></marker>
 <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#B45309"/></marker>
@@ -44,19 +44,23 @@
 <rect x="828" y="182" width="312" height="56" rx="10"/><rect x="828" y="270" width="312" height="56" rx="10"/><rect x="828" y="358" width="312" height="56" rx="10"/>
 </g>
 <g fill="#14181F"><text x="846" y="206" font-size="15" font-weight="700" font-family="'JetBrains Mono', Menlo, monospace">raw_olist</text><text x="846" y="226" font-size="13" fill="#3A4350">1:1 mirror of the 8 tables</text>
-<text x="846" y="294" font-size="15" font-weight="700" font-family="'JetBrains Mono', Menlo, monospace">stg_olist</text><text x="846" y="314" font-size="13" fill="#3A4350">6 staging views: typed, renamed</text>
-<text x="846" y="382" font-size="15" font-weight="700" font-family="'JetBrains Mono', Menlo, monospace">mart_olist</text><text x="846" y="402" font-size="13" fill="#3A4350">star schema + 3 serving tables</text></g>
+<text x="846" y="294" font-size="15" font-weight="700" font-family="'JetBrains Mono', Menlo, monospace">stg_olist</text><text x="846" y="314" font-size="13" fill="#3A4350">7 staging views: typed, renamed</text>
+<text x="846" y="382" font-size="15" font-weight="700" font-family="'JetBrains Mono', Menlo, monospace">mart_olist</text><text x="846" y="402" font-size="13" fill="#3A4350">star schema + 8 serving tables</text></g>
 <g stroke="#0E7C86" stroke-width="2.5" fill="none"><path d="M984 238 V268" marker-end="url(#a)"/><path d="M984 326 V356" marker-end="url(#a)"/></g>
 <g font-size="13" font-weight="600" fill="#0B6770"><text x="996" y="258">dbt run staging</text><text x="996" y="346">dbt run marts</text></g>
 
 <!-- Planned (dashed) -->
 <g stroke="#B45309" stroke-width="2" stroke-dasharray="7 5" fill="#FFF8EE">
-<rect x="232" y="318" width="150" height="62" rx="10"/><rect x="424" y="318" width="342" height="62" rx="10"/><rect x="828" y="452" width="312" height="52" rx="10"/>
+<rect x="232" y="318" width="150" height="62" rx="10"/><rect x="424" y="318" width="342" height="62" rx="10"/>
 </g>
 <g fill="#92400E" text-anchor="middle"><text x="307" y="344" font-size="14" font-weight="700">Airbyte</text><text x="307" y="364" font-size="12">planned, replaces script</text>
-<text x="595" y="344" font-size="14" font-weight="700">Great Expectations</text><text x="595" y="364" font-size="12">planned, raw + mart checkpoints</text>
-<text x="984" y="475" font-size="14" font-weight="700">Metabase</text><text x="984" y="494" font-size="12">planned, dashboards on mart_olist</text></g>
-<g stroke="#B45309" stroke-width="2" stroke-dasharray="5 4" fill="none"><path d="M984 414 V450" marker-end="url(#g)"/><path d="M307 318 V268" marker-end="url(#g)"/></g>
+<text x="595" y="344" font-size="14" font-weight="700">Great Expectations</text><text x="595" y="364" font-size="12">planned, raw + mart checkpoints</text></g>
+<g stroke="#B45309" stroke-width="2" stroke-dasharray="5 4" fill="none"><path d="M307 318 V268" marker-end="url(#g)"/></g>
+
+<!-- BI -->
+<rect x="828" y="452" width="312" height="52" rx="10" fill="#fff" stroke="#0E7C86" stroke-width="2"/>
+<g fill="#14181F" text-anchor="middle"><text x="984" y="475" font-size="14" font-weight="700">Metabase</text><text x="984" y="494" font-size="12" fill="#3A4350">dashboards on mart_olist</text></g>
+<path d="M984 414 V450" stroke="#0E7C86" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
 
 <!-- Infra band -->
 <rect x="40" y="540" width="560" height="64" rx="12" fill="#fff" stroke="#C9CFD8" stroke-width="2"/>

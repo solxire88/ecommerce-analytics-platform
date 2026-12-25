@@ -36,7 +36,7 @@ Eight source tables are ingested: `orders`, `customers`, `order_items`, `order_p
 | staging | `stg_olist` | view | 7 |
 | intermediate | (none) | ephemeral | 3 |
 | core | `mart_olist` | table | 4 dims (incl. `dim_date`), 4 facts |
-| serving | `mart_olist` | table | 3 marts |
+| serving | `mart_olist` | table | 8 marts |
 
 Staging renames columns, casts types, converts epoch-nanosecond Parquet timestamps to `TIMESTAMP`, and joins the category translation into products. Intermediate models are inlined into downstream SQL. See the [data dictionary](data-dictionary.md).
 
@@ -78,5 +78,5 @@ Scripts mount at `/opt/airflow/scripts`, dbt at `/opt/airflow/dbt`.
 ## Known limits
 - Full-table reload every run; no incremental ingestion.
 - Raw load keeps only the latest partition in BigQuery; history lives in GCS.
-- `geolocation` is not ingested; reviews only reach `fact_reviews`.
+- `geolocation` is not ingested; review comments are not in the marts.
 - See [roadmap](../roadmap.md).
