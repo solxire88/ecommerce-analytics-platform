@@ -1,3 +1,4 @@
+import duckdb
 import pytest
 
 from assistant.sql_guard import UnsafeQuery, check_query
@@ -10,6 +11,15 @@ ALLOWED = [
     "with a as (select * from mart_olist.mart_orders), b as (select * from A) select * from b",
     "with recursive r as (select 1 as n union all select n + 1 from r where n < 3) select * from r",
     "select * from unnest([1, 2])",
+    "with recursive r as (with b as (select 1 as n) select n from b union all "
+    "select n + 1 from r where n < 3) select * from r",
+    "select order_id, row_number() over (partition by order_id order by order_id) "
+    "from mart_olist.mart_orders",
+    "select date_trunc('month', order_date), count(*) filter (where status = 'delivered') "
+    "from mart_olist.mart_orders group by 1",
+    "select * from mart_olist.mart_orders o where exists "
+    "(select 1 from mart_olist.mart_payments p where p.order_id = o.order_id)",
+    "select 1 -- a note",
 ]
 REFUSED = [
     "", "not sql at all (", "select 1; select 2", "drop table mart_olist.mart_orders",
@@ -29,6 +39,28 @@ REFUSED = [
     "select * from mart_olist.mart_orders, lateral read_text('s.csv')",
     "select * from (summarize 's.csv')",
     "select * from (describe mart_olist.mart_orders)",
+    # a nested WITH inside a recursive CTE must be checked too
+    "with recursive b as (select 'q' n), r as (with b as (select q.x n from mart_olist.t, "
+    "lateral query('select * from raw_olist.orders') q) select n from b "
+    "union all select n from r where false) select * from r",
+    "with recursive b as (select 'q' n), r as (with b as (select q.name n from mart_olist.t, "
+    "lateral query('select * from sqlite_master') q) select n from b "
+    "union all select n from r where false) select * from r",
+    # DuckDB folds only ASCII, so a Kelvin sign is not a "k"
+    'with "duc\u212adb_tables" as (select 1) select * from duckdb_tables',
+    # input the parsers cannot handle
+    "select " + "+".join(["1"] * 900),
+    "select '\ud800'",
+    "-- only a comment",
+    "select 1; -- note\n select 2",
+]
+
+TRIMMED = [
+    "select 1; -- note",
+    "select 1 -- note",
+    "select 1;\n/* note */",
+    "select 1 ; /* a */ ; -- b",
+    "  select 1;;  ",
 ]
 
 
@@ -41,3 +73,21 @@ def test_allowed(sql):
 def test_refused(sql):
     with pytest.raises(UnsafeQuery):
         check_query(sql)
+
+
+@pytest.mark.parametrize("sql", TRIMMED)
+def test_trailing_semicolons_and_comments_are_cut(sql):
+    assert check_query(sql) == "select 1"
+
+
+def test_semicolon_inside_a_string_is_kept():
+    assert check_query("select 'a;';") == "select 'a;'"
+
+
+def test_duckdb_error_is_unsafe_query(monkeypatch):
+    def fail(*args, **kwargs):
+        raise duckdb.Error("boom")
+
+    monkeypatch.setattr(duckdb, "connect", fail)
+    with pytest.raises(UnsafeQuery):
+        check_query("select 1")
