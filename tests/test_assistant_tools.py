@@ -1,6 +1,9 @@
+import sys
+
 import duckdb
 import pytest
 
+from assistant import query_process
 from assistant.tools import TOOL_NAMES, Toolbox
 from assistant.warehouse import Warehouse
 
@@ -64,13 +67,89 @@ def test_rows_are_capped(db, docs):
 
 def test_slow_query_is_stopped(db, docs):
     # small lists: range() is built in one step that uses memory and cannot be stopped
-    warehouse = Warehouse(db, docs, timeout_s=0.5)
+    warehouse = Warehouse(db, docs, timeout_s=1)
     text, result = Toolbox(warehouse).run("run_sql", {"query":
         "with a as (select unnest(range(100000)) x), b as (select unnest(range(100000)) y) "
         "select count(*) from a, b where x + y < 0"})
     assert result is None and "time limit" in text
     # the next query still works
     assert warehouse.run("select count(*) from mart_olist.mart_orders").rows == [(2,)]
+
+
+def _error_then_works(warehouse, query):
+    text, result = Toolbox(warehouse).run("run_sql", {"query": query})
+    assert result is None and text.startswith("Error:") and "memory" in text.lower()
+    assert warehouse.run("select count(*) from mart_olist.mart_orders").rows == [(2,)]
+
+
+def test_big_sort_runs_out_of_memory(warehouse):
+    _error_then_works(warehouse,
+        "with a as (select unnest(range(100000)) x), b as (select unnest(range(100000)) y) "
+        "select x, y from a, b order by x + y desc")
+
+
+# the hard process limit only exists on Linux
+@pytest.mark.skipif(sys.platform != "linux", reason="needs RLIMIT_AS")
+def test_big_range_runs_out_of_memory(warehouse):
+    # 2.4 GB in one step, which memory_limit does not count
+    _error_then_works(warehouse, "select count(*) from (select unnest(range(300000000)) x)")
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs RLIMIT_AS")
+def test_parent_limit_is_not_changed(warehouse):
+    import resource
+
+    before = resource.getrlimit(resource.RLIMIT_AS)
+    warehouse.run("select count(*) from mart_olist.mart_orders")
+    assert resource.getrlimit(resource.RLIMIT_AS) == before
+
+
+def test_runs_where_the_limit_cannot_be_set(monkeypatch):
+    resource = pytest.importorskip("resource")
+
+    def refuse(*args):
+        raise ValueError("not supported")
+
+    monkeypatch.setattr(resource, "setrlimit", refuse)
+    query_process.limit_memory()
+    monkeypatch.setitem(sys.modules, "resource", None)  # as on Windows
+    query_process.limit_memory()
+
+
+def test_dead_query_process_is_an_error(toolbox, tmp_path, monkeypatch):
+    script = tmp_path / "die.py"
+    script.write_text("import os\nos._exit(1)\n")
+    with monkeypatch.context() as patch:
+        patch.setattr(query_process, "__file__", str(script))
+        text, result = toolbox.run("run_sql", {"query": "select 1"})
+    assert result is None and text.startswith("Error:") and "stopped" in text
+    assert toolbox.run("run_sql", {"query": "select 1"})[1].rows == [(1,)]
+
+
+def test_huge_result_is_refused(toolbox):
+    query = "select repeat('a', 1000000) from (select unnest(range(100)) x)"
+    text, result = toolbox.run("run_sql", {"query": query})
+    assert result is None and "too large" in text
+
+
+def test_long_values_are_cut_in_the_text(toolbox):
+    query = "select repeat('a', 100000) as long, 'short' as s"
+    text, result = toolbox.run("run_sql", {"query": query})
+    assert len(text) < 400 and "cut" in text and "short" in text and "1 rows" in text
+    assert result.rows == [("a" * 100000, "short")]
+
+
+def test_whole_text_is_capped(toolbox):
+    columns = ", ".join(f"repeat('b', 150) as c{i}" for i in range(20))
+    query = f"select {columns} from (select unnest(range(40)) x)"
+    text, result = toolbox.run("run_sql", {"query": query})
+    assert len(text) <= 8200 and "cut" in text and "40 rows" in text
+    assert len(result.rows) == 40
+
+
+def test_long_error_is_capped(toolbox):
+    text, _ = toolbox.run("describe_table", {"table": "x" * 100000})
+    assert text.startswith("Error:") and len(text) <= 8200 and "cut" in text
 
 
 def test_local_files_cannot_be_read(toolbox, tmp_path, monkeypatch):
@@ -90,6 +169,15 @@ def test_connection_is_locked_down(warehouse, sql):
     # checked below the guard, on the connection itself
     with pytest.raises(duckdb.Error):
         warehouse._connection.execute(sql)
+
+
+def test_connection_limits(warehouse):
+    # model queries use the same connect()
+    row = warehouse._connection.execute(
+        "select current_setting('memory_limit'), current_setting('threads'), "
+        "current_setting('temp_directory')"
+    ).fetchone()
+    assert row == ("953.6 MiB", 2, "")
 
 
 def test_describe_has_columns_docs_and_values(warehouse):

@@ -6,6 +6,9 @@ from assistant.warehouse import Result, Warehouse
 TOOL_NAMES = ("list_tables", "describe_table", "run_sql")
 # the model sees fewer rows than the user gets
 SHOWN_ROWS = 50
+# and less text, so one large value cannot fill its context
+CELL_CHARS = 200
+TEXT_CHARS = 8000
 
 
 def _spec(name: str, description: str, **params: str) -> dict:
@@ -51,15 +54,15 @@ class Toolbox:
         """Return the text for the model, and the result for run_sql. Errors become text."""
         try:
             if name == "list_tables":
-                return self._list_tables(), None
+                return _cap(self._list_tables()), None
             if name == "describe_table":
-                return self.warehouse.describe(_text_arg(args, "table")), None
+                return _cap(self.warehouse.describe(_text_arg(args, "table"))), None
             if name == "run_sql":
                 result = self.warehouse.run(_text_arg(args, "query"))
                 return _result_text(result), result
             return f"Error: unknown tool {name}. Tools: {', '.join(TOOL_NAMES)}.", None
         except Exception as error:  # the model gets the message and can try again
-            return f"Error: {error}", None
+            return _cap(f"Error: {error}"), None
 
     def _list_tables(self) -> str:
         return "\n".join(
@@ -75,13 +78,19 @@ def _text_arg(args: dict, key: str) -> str:
     return value
 
 
+def _cap(text: str, limit: int = TEXT_CHARS) -> str:
+    if len(text) <= limit:
+        return text
+    return f"{text[:limit]}... (cut)"
+
+
 def _result_text(result: Result) -> str:
     count = len(result.rows)
     if not count:
         return "0 rows. Nothing matched."
-    lines = [" | ".join(result.columns)]
+    lines = [" | ".join(_cap(column, CELL_CHARS) for column in result.columns)]
     lines += [
-        " | ".join("null" if value is None else str(value) for value in row)
+        " | ".join("null" if value is None else _cap(str(value), CELL_CHARS) for value in row)
         for row in result.rows[:SHOWN_ROWS]
     ]
     if result.truncated:
@@ -90,4 +99,5 @@ def _result_text(result: Result) -> str:
         total = f"{count} rows."
     if count > SHOWN_ROWS:
         total += f" Showing the first {SHOWN_ROWS}."
-    return "\n".join([*lines, total])
+    # the row count stays even when the table is cut
+    return f"{_cap(chr(10).join(lines))}\n{total}"

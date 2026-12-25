@@ -1,12 +1,15 @@
 """Read-only access to the marts in the local DuckDB file."""
 
-import threading
+import pickle
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 import duckdb
 import yaml
 
+from assistant import query_process
 from assistant.sql_guard import SCHEMA, check_query
 
 DOCS_PATH = (
@@ -35,19 +38,16 @@ class Warehouse:
     ):
         if not Path(db_path).is_file():
             raise FileNotFoundError(f"No database at {db_path}. {BUILD_HINT}")
+        self.db_path = str(Path(db_path).resolve())
         self.max_rows = max_rows
         self.timeout_s = timeout_s
         models = yaml.safe_load(Path(docs_path).read_text(encoding="utf-8"))["models"]
         self._docs = {model["name"]: model for model in models}
-        # without external access off, a table name like mart_olist.csv reads a local file
-        self._connection = duckdb.connect(
-            str(db_path),
-            read_only=True,
-            config={"enable_external_access": False, "lock_configuration": True},
-        )
+        # for our own metadata queries; model queries run in a child process
+        self._connection = query_process.connect(self.db_path)
         rows = self._fetch(
             "select table_name from information_schema.tables where table_schema = ?", [SCHEMA]
-        ).rows
+        )
         # only documented marts are shown to the model
         self._marts = sorted(name for (name,) in rows if name in self._docs)
         if not self._marts:
@@ -70,7 +70,7 @@ class Warehouse:
             "select column_name, data_type from information_schema.columns "
             "where table_schema = ? and table_name = ? order by ordinal_position",
             [SCHEMA, name],
-        ).rows
+        )
         lines = [f"{SCHEMA}.{name}: {self.tables()[name]}", "Columns:"]
         for column, data_type in columns:
             line = f"- {column} ({data_type}): {docs.get(column, '')}"
@@ -81,36 +81,58 @@ class Warehouse:
         return "\n".join(lines)
 
     def run(self, sql: str) -> Result:
-        """Check and run a query. Raises UnsafeQuery, TimeoutError or duckdb.Error."""
-        return self._fetch(check_query(sql), limit=self.max_rows)
+        """Check and run a query.
+
+        Raises UnsafeQuery, TimeoutError, MemoryError, RuntimeError or duckdb.Error.
+        """
+        columns, rows = self._run_in_child(check_query(sql))
+        return Result(columns, rows[: self.max_rows], len(rows) > self.max_rows)
+
+    def _run_in_child(self, sql: str) -> tuple[list[str], list[tuple]]:
+        try:
+            child = subprocess.run(  # kills the child when the time is up
+                [sys.executable, query_process.__file__],
+                input=pickle.dumps((self.db_path, sql, self.max_rows)),
+                capture_output=True,
+                timeout=self.timeout_s,
+            )
+        except subprocess.TimeoutExpired as error:
+            raise TimeoutError(
+                f"Query stopped: over the time limit of {self.timeout_s} seconds. "
+                "Send a simpler query."
+            ) from error
+        if child.returncode != 0 or not child.stdout:
+            raise RuntimeError(
+                "The query process stopped, probably out of memory. Send a smaller query."
+            )
+        reply = pickle.loads(child.stdout)
+        if reply[0] == "ok":
+            return reply[1], reply[2]
+        raise _error(*reply[1:])
 
     def _values(self, table: str, column: str) -> list[str]:
         """Distinct values of a column, or nothing if there are too many."""
         rows = self._fetch(
             f'select distinct "{column}" from {SCHEMA}."{table}" '
-            f'where "{column}" is not null order by 1 limit {MAX_VALUES + 1}'
-        ).rows
+            f'where "{column}" is not null order by 1 limit {MAX_VALUES + 1}',
+            [],
+        )
         return [value for (value,) in rows] if len(rows) <= MAX_VALUES else []
 
-    def _fetch(self, sql: str, params: list | None = None, limit: int | None = None) -> Result:
-        # a cursor per query, so the timer can only stop its own query
+    def _fetch(self, sql: str, params: list) -> list[tuple]:
         with self._connection.cursor() as cursor:
-            timer = threading.Timer(self.timeout_s, cursor.interrupt)
-            timer.start()
-            try:
-                cursor.execute(sql, params)
-                columns = [column[0] for column in cursor.description]
-                rows = cursor.fetchall() if limit is None else cursor.fetchmany(limit + 1)
-            except duckdb.InterruptException as error:
-                raise TimeoutError(
-                    f"Query stopped: over the time limit of {self.timeout_s} seconds. "
-                    "Send a simpler query."
-                ) from error
-            finally:
-                timer.cancel()
-                timer.join()  # never interrupt a closed cursor
-        truncated = limit is not None and len(rows) > limit
-        return Result(columns, rows[:limit], truncated)
+            return cursor.execute(sql, params).fetchall()
+
+
+def _error(name: str, message: str) -> Exception:
+    """Rebuild an error sent by the child process."""
+    kind = getattr(duckdb, name, None)
+    if name in ("MemoryError", "OutOfMemoryException") or "bad_alloc" in message:
+        message = f"Query needs too much memory. Send a smaller query. {message}".strip()
+        kind = kind or MemoryError
+    if not (isinstance(kind, type) and issubclass(kind, Exception)):
+        kind = ValueError if name == "ValueError" else RuntimeError
+    return kind(message)
 
 
 def _one_line(text: str | None) -> str:
