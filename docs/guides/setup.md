@@ -20,7 +20,7 @@ Runs the warehouse part on real BigQuery without a billing account. Data goes st
 
 1. Create a project in the [BigQuery console](https://console.cloud.google.com/bigquery) and do not add billing.
 2. Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), then run `gcloud auth application-default login`.
-3. Put the Olist CSVs in `data/raw_csv/`, fill `.env`, start Postgres and load it:
+3. Put the Olist CSVs in `data/raw_csv/` and fill `.env`. Delete the `GOOGLE_APPLICATION_CREDENTIALS` line so your `gcloud` login is used (its path only exists inside the Airflow container, and an empty value also fails). Then start Postgres and load it:
 ```bash
 pip install -r requirements/base.txt -r requirements/dbt.txt
 docker compose up -d olist-postgres
