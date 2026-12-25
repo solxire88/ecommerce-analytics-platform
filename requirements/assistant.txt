@@ -1,0 +1,10 @@
+# Text-to-SQL assistant. Install together with base.txt.
+
+langgraph==1.2.25
+langchain-core==1.7.7
+langchain-ollama==1.1.0
+langchain-anthropic==1.7.10
+sqlglot==30.41.0
+duckdb==1.5.6
+PyYAML==6.0.5
+streamlit==1.65.0
