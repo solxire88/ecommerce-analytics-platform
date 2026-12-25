@@ -20,7 +20,7 @@
 ## Later
 - Great Expectations checkpoints
 - Incremental loads for a growing source
-- Metabase dashboards on `mart_olist`
+- More Metabase dashboards: sellers, payments, reviews
 - Airbyte as an ingestion option
 - Production Terraform backend in GCS
 - Alerting on DAG failure

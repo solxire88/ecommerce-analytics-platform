@@ -1,5 +1,42 @@
 # Local setup
 
+## Without GCP (DuckDB)
+Runs the dbt models and tests on your machine. No cloud account, Docker or card needed. Airflow and the GCS/BigQuery load steps are not part of this path.
+
+1. Download the [Olist dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) and unzip the CSVs into `data/raw_csv/`.
+2. Run, inside a virtual environment:
+```bash
+make local-install                                                        # dbt + DuckDB
+make local-load                                                           # CSVs -> data/olist.duckdb
+cp transformation/dbt/profiles.yml.example transformation/dbt/profiles.yml
+make local-build                                                          # build and test all models
+```
+Tables are in schemas `raw_olist`, `stg_olist` and `mart_olist` of `data/olist.duckdb`.
+
+A few functions differ between BigQuery and DuckDB. They are wrapped in `transformation/dbt/macros/cross_db.sql`.
+
+## BigQuery sandbox (no credit card)
+Runs the warehouse part on real BigQuery without a billing account. Data goes straight from Postgres to BigQuery, so Cloud Storage, Airflow and Terraform are not part of this path.
+
+1. Create a project in the [BigQuery console](https://console.cloud.google.com/bigquery) and do not add billing.
+2. Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), then run `gcloud auth application-default login`.
+3. Put the Olist CSVs in `data/raw_csv/`, fill `.env`, start Postgres and load it:
+```bash
+pip install -r requirements/base.txt -r requirements/dbt.txt
+docker compose up -d olist-postgres
+python pipelines/load_csv_to_postgres.py
+```
+4. Upload and build:
+```bash
+export GCP_PROJECT_ID=<your-project-id>
+python pipelines/load_postgres_to_bq.py
+cp transformation/dbt/profiles.yml.example transformation/dbt/profiles.yml
+cd transformation/dbt && dbt build --profiles-dir . --target sandbox
+```
+Sandbox tables expire after 60 days. See the [sandbox limits](https://docs.cloud.google.com/bigquery/docs/sandbox).
+
+# With GCP
+
 ## Prerequisites
 Docker + Compose, a GCP project, a service account key for the pipeline account, and the Olist CSVs from Kaggle placed under `data/raw_csv/` (gitignored).
 
@@ -47,4 +84,4 @@ Run `./ops/validate_environment.sh` to check tools, files and settings.
 - `mart_olist.mart_sales_summary` returns monthly rows.
 
 
-> The end-to-end run has not been verified in a clean environment. Expect small fixes.
+> The dbt models and tests have run on BigQuery (sandbox path). The Cloud Storage steps, the Airflow DAGs and Terraform have not been run against a live project. Expect small fixes.

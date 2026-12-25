@@ -44,7 +44,7 @@ Timestamp conversion: `timestamp_micros(cast(x / 1000 as int64))`.
 ### Dimensions
 | Table | Key | Attributes |
 |---|---|---|
-| `dim_customer` | `customer_key` (= `customer_unique_id`) | `customer_id`, city, state, lifetime metrics |
+| `dim_customer` | `customer_id` | `customer_key` (= `customer_unique_id`), city, state, lifetime metrics of the person |
 | `dim_product` | `product_key` | category, photos, weight, dimensions |
 | `dim_seller` | `seller_key` (= `seller_id`) | city, state, zip prefix |
 | `dim_date` | `date_actual` | year, quarter, month, week_of_year, day_of_week, month_name, year_month. Range 2016-01-01 to 2019-12-31 |
@@ -55,7 +55,7 @@ Timestamp conversion: `timestamp_micros(cast(x / 1000 as int64))`.
 |---|---|---|
 | `mart_sales_summary` | month | `total_orders`, `unique_customers`, `gross_revenue`, `total_freight`, `total_payment_received`, `avg_order_value`, `avg_delivery_days`, `delivered_orders`, `canceled_orders`, `delivery_rate_pct` |
 | `mart_product_performance` | category × product × year, delivered orders only | `total_orders`, `total_revenue`, `total_freight`, `total_gmv`, `avg_price`, `units_sold` |
-| `mart_customer_intelligence` | customer | `recency_days`, `customer_segment`, `value_segment` |
+| `mart_customer_intelligence` | person (`customer_key`), latest address | `recency_days`, `customer_segment`, `value_segment` |
 
 Segment rules:
 

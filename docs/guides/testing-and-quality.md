@@ -39,5 +39,5 @@ Run: `make dbt-test`.
 ## Not covered
 - No run against a live GCP project in CI (needs credentials).
 - No data-quality framework beyond dbt tests (Great Expectations is on the roadmap).
-- `dim_customer.customer_key` is a `customer_unique_id`, so it is not tested for uniqueness against `customer_id`.
+- `dim_customer` is unique on `customer_id`, not on `customer_key` (`customer_unique_id`). `mart_customer_intelligence` is unique on `customer_key`.
 - Expected row counts are hard-coded to the static Olist dataset.

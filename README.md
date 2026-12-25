@@ -141,6 +141,7 @@ ecommerce-analytics-platform/
 │                         load_csv_to_postgres, check_connections
 ├── transformation/
 │   └── dbt/              models/ (staging, intermediate, marts), macros, tests, analyses
+├── bi/                   Metabase dashboard defined in code
 ├── database/             init_schema.sql for the source Postgres
 ├── requirements/         base, airflow and dbt pins kept apart so they do not collide
 ├── ops/                  GCP setup, environment validation, local environment setup
@@ -157,6 +158,17 @@ Why it is laid out this way:
 - **Folder equals dbt layer.** `dbt_project.yml` sets materialization and dataset per folder, so where a model lives decides how it is built.
 
 ## Getting started
+
+**No GCP account?** Build and test all dbt models locally on DuckDB:
+
+```bash
+# Olist CSVs in data/raw_csv/, inside a virtual environment
+make local-install && make local-load
+cp transformation/dbt/profiles.yml.example transformation/dbt/profiles.yml
+make local-build
+```
+
+To run the models on real BigQuery without a credit card, use the sandbox path. Both are in [docs/guides/setup.md](docs/guides/setup.md). The steps below are the full cloud path.
 
 Prerequisites: Docker with Compose, Python 3.11, a GCP project, Terraform 1.6+, and the Olist CSVs from Kaggle in `data/raw_csv/`.
 
@@ -193,6 +205,12 @@ Run a single dbt test with `dbt test --select <test_name> --profiles-dir .`.
 - **Service-account impersonation in Terraform.** No long-lived key is needed for infrastructure changes.
 - **Separate `olist_dbt` stages for staging and marts.** A failing staging test stops the run before marts are rebuilt.
 
+## Screenshots
+
+![Metabase dashboard](docs/images/dashboard.png)
+
+Airflow DAGs and dbt lineage are in [docs/screenshots.md](docs/screenshots.md).
+
 ## Status
 
 | Area | State |
@@ -202,8 +220,10 @@ Run a single dbt test with `dbt test --select <test_name> --profiles-dir .`.
 | Staging, core and serving models for all 8 source tables, with schema and singular tests | Implemented |
 | Python tests, DAG import tests, GitHub Actions CI | Implemented |
 | Docs: architecture, data dictionary, ADRs, runbooks, setup guides | Implemented |
-| End-to-end run against a live GCP project | Not verified yet |
-| Great Expectations, Airbyte, Metabase dashboards | Planned. Not in the repo yet |
+| Postgres → Parquet → BigQuery raw, then dbt models and tests (BigQuery sandbox) | Verified |
+| Cloud Storage load, Airflow DAGs and Terraform against a live GCP project | Not verified yet |
+| [Metabase dashboard](bi/metabase/README.md) on the BigQuery marts, built from code | Implemented |
+| Great Expectations, Airbyte | Planned. Not in the repo yet |
 | Alerting, incremental models | Not started |
 
 ## Notes
