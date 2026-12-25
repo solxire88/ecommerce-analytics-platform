@@ -65,6 +65,8 @@ local-load:
 local-build:
 	cd transformation/dbt && dbt build --profiles-dir . --target local
 
-# the shell reads Q from the environment, so quotes in a question are safe
+# the shell reads Q from the environment, so quotes in a question are safe.
+# $(value) stops make from expanding a $ in the question.
+override export Q := $(value Q)
 ask:
 	python -m assistant "$$Q"

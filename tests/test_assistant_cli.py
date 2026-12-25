@@ -1,3 +1,8 @@
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("langgraph")
@@ -121,3 +126,65 @@ def test_ollama_down_with_the_real_client(db, monkeypatch, capsys):
 def test_explain_lost_connection():
     line = explain(httpx.ReadError("reset by peer"), "ollama:x")
     assert "reset by peer" in line and "ollama serve" not in line
+
+
+def test_broken_database_is_one_line(tmp_path, capsys):
+    path = tmp_path / "broken.duckdb"
+    path.write_bytes(b"not a database" * 1000)
+    assert main(["GMV?", "--db", str(path)]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("Cannot open the database: ") and err.count("\n") == 1
+    assert "make local-build" in err
+
+
+@pytest.mark.skipif(not shutil.which("make"), reason="needs make")
+@pytest.mark.parametrize("from_env", [False, True])
+def test_make_ask_keeps_the_question(tmp_path, from_env):
+    question = """orders over R$100 $(HOME) ${x} $$ "quoted" 'too'"""
+    stub = tmp_path / "python"
+    stub.write_text('#!/bin/sh\nprintf %s "$3"\n')
+    stub.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k not in ("Q", "MAKEFLAGS", "MAKELEVEL")}
+    env["PATH"] = f"{tmp_path}{os.pathsep}{env['PATH']}"
+    command = ["make", "-s", "--no-print-directory", "ask"]
+    if from_env:
+        env["Q"] = question
+    else:
+        command.append(f"Q={question}")
+    root = Path(__file__).resolve().parents[1]
+    done = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, check=True)
+    assert done.stdout == question
+
+
+def test_ctrl_c(db, script, monkeypatch, capsys):
+    def interrupted(*args):
+        raise KeyboardInterrupt
+
+    script()
+    monkeypatch.setattr(cli, "ask", interrupted)
+    assert main(["GMV?", "--db", str(db)]) == 130
+    assert capsys.readouterr().err == "Stopped.\n"
+
+
+def test_control_characters_are_removed(db, script, capsys):
+    # ESC, BEL, carriage return, DEL and the one byte C1 form of ESC [
+    bad = "\x1b[2J\x07\r\x7f\x9b"
+    sql = f"select 'a{bad}b\tc' as x -- {bad}"
+    script(call("run_sql", query=sql), AIMessage(f"Done{bad}.\nSecond\tline"))
+    assert main(["GMV?", "--db", str(db), "--steps"]) == 0
+    out = capsys.readouterr().out
+    assert not [c for c in out if c not in "\n\t" and (ord(c) < 32 or 127 <= ord(c) < 160)]
+    assert "Done[2J.\nSecond\tline" in out and "a[2Jb\tc" in out
+
+
+def test_a_cell_stays_on_one_line(db, script, capsys):
+    sql = "select 'one' || chr(10) || 'two' || chr(13) || chr(10) || 'three' as x, 1 as y"
+    script(call("run_sql", query=sql), AIMessage("Done."))
+    assert main(["GMV?", "--db", str(db)]) == 0
+    assert "\nx | y\none two three | 1\n" in capsys.readouterr().out
+
+
+def test_explain_model_without_tools():
+    error = ollama.ResponseError("registry.ollama.ai/library/x does not support tools", 400)
+    line = explain(error, "ollama:x")
+    assert "`ollama show x`" in line and "tools" in line and "\n" not in line

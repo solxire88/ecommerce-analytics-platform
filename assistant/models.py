@@ -3,6 +3,7 @@
 import os
 
 import anthropic
+import duckdb
 import httpx
 import ollama
 from langchain_anthropic import ChatAnthropic
@@ -35,7 +36,17 @@ def explain(error: Exception, spec: str) -> str:
     if isinstance(error, ollama.ResponseError):
         if error.status_code == 404:
             return f"Model {name} is not available. Run `ollama pull {name}`."
+        if "does not support tools" in message:
+            return (
+                f"Model {name} cannot use tools. "
+                f"Use a model whose `ollama show {name}` lists tools."
+            )
         return f"Ollama error: {message}"
+    if isinstance(error, duckdb.Error):
+        return (
+            f"Cannot open the database: {message.rstrip('.')}. "
+            "Close other programs using it, or rebuild with make local-build."
+        )
     if isinstance(error, anthropic.APIError):
         return f"Claude API error: {message}"
     # the streaming client raises the httpx error, other calls raise ConnectionError

@@ -1,9 +1,11 @@
 """Ask the data one question: python -m assistant "..." """
 
 import argparse
+import re
 import sys
 
 import anthropic
+import duckdb
 import httpx
 import ollama
 
@@ -19,7 +21,10 @@ ERRORS = (
     httpx.HTTPError,
     ollama.ResponseError,
     anthropic.APIError,
+    duckdb.Error,
 )
+# terminal control characters (C0, DEL, C1), but not tab and newline
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -38,30 +43,42 @@ def main(argv: list[str] | None = None) -> int:
         toolbox = Toolbox(Warehouse(args.db))
         answer = ask(question, make_model(args.model), toolbox)
     except ERRORS as error:
-        print(explain(error, args.model), file=sys.stderr)
+        print(_clean(explain(error, args.model)), file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("Stopped.", file=sys.stderr)
+        return 130
     _show(answer, args.steps)
     return 0
+
+
+def _clean(text: str) -> str:
+    """Text from the model or the data must not control the terminal."""
+    return CONTROL.sub("", text)
+
+
+def _cell(value) -> str:
+    return _clean(" ".join(str(value).splitlines()))
 
 
 def _show(answer: Answer, with_steps: bool) -> None:
     answered = answer.status == "answered"
     # the status comes first: other replies can carry SQL and rows too
     print(f"Status: {answer.status}" + ("" if answered else " (this is not an answer)"))
-    print(answer.text)
+    print(_clean(answer.text))
     if with_steps:
         print("\nSteps:")
         for number, step in enumerate(answer.steps, 1):
-            print(f"{number}. {step.tool} {step.args}")
-            print("   " + step.output.replace("\n", "\n   "))
+            print(_clean(f"{number}. {step.tool} {step.args}"))
+            print("   " + _clean(step.output).replace("\n", "\n   "))
     if answer.sql is not None:
         note = "" if answered else " that ran (not an answer)"
-        print(f"\n{'SQL' if answered else 'Last query'}{note}:\n{answer.sql}")
+        print(f"\n{'SQL' if answered else 'Last query'}{note}:\n{_clean(answer.sql)}")
     if answer.result is not None:
         print("\nRows:")
-        print(" | ".join(answer.result.columns))
+        print(" | ".join(_cell(column) for column in answer.result.columns))
         for row in answer.result.rows:
-            print(" | ".join(str(value) for value in row))
+            print(" | ".join(_cell(value) for value in row))
         if answer.result.truncated:
             print(f"(only the first {len(answer.result.rows)} rows)")
     print(f"\n{answer.seconds:.1f} s, {answer.tokens} tokens")
