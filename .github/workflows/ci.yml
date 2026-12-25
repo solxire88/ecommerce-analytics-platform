@@ -17,7 +17,7 @@ jobs:
           cache-dependency-path: requirements/base.txt
       # duckdb is only for the local loader test
       - run: pip install -r requirements/base.txt duckdb==1.5.6
-      - run: ruff check pipelines orchestration tests
+      - run: ruff check pipelines orchestration tests bi
       - run: pytest tests -q
 
   dags:
