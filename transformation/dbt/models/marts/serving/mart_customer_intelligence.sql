@@ -1,6 +1,18 @@
 -- Customer segments by order count and spend
-with customers as (
-    select * from {{ ref('dim_customer') }}
+-- dim_customer has one row per customer_id. Keep one per person: the latest order's address.
+with ranked as (
+    select
+        d.*,
+        row_number() over (
+            partition by d.customer_key
+            order by o.order_purchased_at desc, d.customer_id
+        ) as recency_rank
+    from {{ ref('dim_customer') }} d
+    left join {{ ref('fact_orders') }} o on d.customer_id = o.customer_id
+),
+
+customers as (
+    select * from ranked where recency_rank = 1
 ),
 
 last_order_date as (
@@ -17,7 +29,7 @@ select
     c.first_order_at,
     c.last_order_at,
     c.customer_lifetime_days,
-    date_diff(date((select max_date from last_order_date)), date(c.last_order_at), day) as recency_days,
+    {{ dbt.datediff('date(c.last_order_at)', '(select max_date from last_order_date)', 'day') }} as recency_days,
     case
         when c.total_orders >= 5  then 'Champion'
         when c.total_orders >= 3  then 'Loyal'

@@ -22,10 +22,10 @@ select
     coalesce(p.total_payment, 0)                as total_payment,
     coalesce(p.payment_types, 'unknown')        as payment_types,
     coalesce(p.max_installments, 0)             as max_installments,
-    date_diff(
-        coalesce(date(o.order_delivered_customer_at), date(o.order_estimated_delivery_at)),
-        date(o.order_purchased_at),
-        day
-    )                                           as delivery_days
+    {{ dbt.datediff(
+        'date(o.order_purchased_at)',
+        'coalesce(date(o.order_delivered_customer_at), date(o.order_estimated_delivery_at))',
+        'day'
+    ) }}                                        as delivery_days
 from orders o
 left join payments p using (order_id)

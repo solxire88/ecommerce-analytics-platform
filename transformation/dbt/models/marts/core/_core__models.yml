@@ -4,6 +4,8 @@ models:
   - name: dim_customer
     description: Customer dimension with lifetime metrics
     columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
       - name: customer_key
         data_tests: [not_null]
 

@@ -4,7 +4,7 @@ with fact_orders as (
 )
 
 select
-    date_trunc(order_date, month)           as order_month,
+    {{ month_start('order_date') }}         as order_month,
     extract(year from order_date)           as year,
     extract(month from order_date)          as month,
     count(distinct order_id)                as total_orders,
@@ -14,12 +14,12 @@ select
     sum(total_payment)                      as total_payment_received,
     avg(total_order_value)                  as avg_order_value,
     avg(delivery_days)                      as avg_delivery_days,
-    countif(order_status = 'delivered')     as delivered_orders,
-    countif(order_status = 'canceled')      as canceled_orders,
-    safe_divide(
-        countif(order_status = 'delivered'),
-        count(distinct order_id)
-    ) * 100                                 as delivery_rate_pct
+    sum(case when order_status = 'delivered' then 1 else 0 end) as delivered_orders,
+    sum(case when order_status = 'canceled' then 1 else 0 end)  as canceled_orders,
+    {{ safe_divide(
+        "sum(case when order_status = 'delivered' then 1 else 0 end)",
+        'count(distinct order_id)'
+    ) }} * 100                                 as delivery_rate_pct
 from fact_orders
 where order_date is not null
 group by 1, 2, 3

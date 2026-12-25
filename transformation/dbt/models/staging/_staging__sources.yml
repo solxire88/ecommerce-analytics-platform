@@ -2,7 +2,7 @@ version: 2
 
 sources:
   - name: raw_olist
-    database: olist-platform
+    database: "{{ target.database }}"
     schema: raw_olist
     tables:
       - name: orders
