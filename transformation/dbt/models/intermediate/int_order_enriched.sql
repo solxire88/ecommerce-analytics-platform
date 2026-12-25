@@ -25,6 +25,7 @@ enriched as (
         o.order_status,
         o.order_purchased_at,
         o.order_approved_at,
+        o.order_delivered_carrier_at,
         o.order_delivered_customer_at,
         o.order_estimated_delivery_at,
         c.customer_unique_id,

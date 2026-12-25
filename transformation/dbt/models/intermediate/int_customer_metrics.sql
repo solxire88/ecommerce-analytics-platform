@@ -15,6 +15,7 @@ metrics as (
                                                         as customer_lifetime_days
     from orders
     where order_status not in ('canceled', 'unavailable')
+      and total_items > 0
     group by customer_unique_id
 )
 

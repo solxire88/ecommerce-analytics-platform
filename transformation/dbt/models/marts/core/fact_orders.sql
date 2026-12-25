@@ -13,6 +13,7 @@ select
     o.order_status,
     o.order_purchased_at,
     o.order_approved_at,
+    o.order_delivered_carrier_at,
     o.order_delivered_customer_at,
     o.order_estimated_delivery_at,
     o.total_items,
@@ -24,7 +25,7 @@ select
     coalesce(p.max_installments, 0)             as max_installments,
     {{ dbt.datediff(
         'date(o.order_purchased_at)',
-        'coalesce(date(o.order_delivered_customer_at), date(o.order_estimated_delivery_at))',
+        'date(o.order_delivered_customer_at)',
         'day'
     ) }}                                        as delivery_days
 from orders o

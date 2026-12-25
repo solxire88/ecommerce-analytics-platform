@@ -16,7 +16,7 @@ customers as (
 ),
 
 last_order_date as (
-    select max(order_date) as max_date from {{ ref('fact_orders') }}
+    select max(date(last_order_at)) as max_date from customers
 )
 
 select
@@ -42,4 +42,4 @@ select
         else 'Low Value'
     end                                     as value_segment
 from customers c
-where c.customer_key is not null
+where c.total_orders > 0

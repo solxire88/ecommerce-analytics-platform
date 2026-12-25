@@ -26,3 +26,75 @@ models:
         data_tests:
           - accepted_values:
               values: [High Value, Mid Value, Low Value]
+
+  - name: mart_orders
+    description: One row per order with delivery, review and repeat-purchase facts
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: order_date
+        data_tests: [not_null]
+      - name: customer_state
+        data_tests: [not_null]
+      - name: is_valid
+        description: 1 when the order is not canceled or unavailable and has at least one item
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1]
+              quote: false
+      - name: is_delivered
+        data_tests:
+          - accepted_values:
+              values: [0, 1]
+              quote: false
+      - name: is_late
+        description: 1 when delivered after the promised date, null when not delivered
+        data_tests:
+          - accepted_values:
+              values: [0, 1]
+              quote: false
+
+  - name: mart_order_items
+    description: One row per order item with order, product and seller attributes
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('mart_orders')
+              field: order_id
+      - name: product_category
+        data_tests: [not_null]
+      - name: seller_state
+        data_tests: [not_null]
+
+  - name: mart_payments
+    description: One row per payment with order attributes
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('mart_orders')
+              field: order_id
+      - name: payment_type
+        data_tests:
+          - accepted_values:
+              values: [credit card, boleto, voucher, debit card, not defined]
+
+  - name: mart_seller_scorecard
+    description: One row per seller with volume, service levels and a status
+    columns:
+      - name: seller_key
+        data_tests: [unique, not_null]
+      - name: seller_status
+        data_tests:
+          - accepted_values:
+              values: [Healthy, Needs action, Too few orders, Inactive]
+
+  - name: mart_customer_cohorts
+    description: Repeat purchase rate per first-order month
+    columns:
+      - name: cohort_month
+        data_tests: [unique, not_null]
