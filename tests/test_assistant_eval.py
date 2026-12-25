@@ -344,6 +344,18 @@ def test_stopped_rerun_does_not_look_complete(flaky, tmp_path):
     assert older["complete"] and len(names) == 2
 
 
+def test_rerun_keeps_a_copy_of_a_partial_run(flaky, tmp_path):
+    folder = tmp_path / "results"
+    flaky([item("a"), item("b")], [REFUSE] * 2)
+    flaky([item("a"), item("b")], [REFUSE, DOWN])
+    flaky([item("a"), item("b")], [DOWN])
+    partial = yaml.safe_load((folder / "ollama-a-b-3b-agent-dev.partial.yaml").read_text())
+    assert [q["id"] for q in partial["questions"]] == ["a"] and not partial["complete"]
+    # it does not replace the copy of the last complete run
+    older = yaml.safe_load((folder / "ollama-a-b-3b-agent-dev.previous.yaml").read_text())
+    assert older["complete"] and len(older["questions"]) == 2
+
+
 def test_a_bad_tool_call_fails_one_question(flaky):
     error = ollama.ResponseError("error parsing tool call: raw='{', err=unexpected end", 500)
     code, _, saved, _ = flaky([item("a"), item("b")], [error, REFUSE])

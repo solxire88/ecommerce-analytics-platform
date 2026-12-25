@@ -126,9 +126,9 @@ def _start(path: Path, header: dict, prints: dict, resume: bool) -> dict[str, di
             and found[name].get("fingerprint") == fingerprint
             and found[name]["status"] != "error"
         }
-    # a complete run takes hours, so it is not thrown away
-    if old.get("complete") and len(entries) < len(old["questions"]):
-        path.replace(path.with_suffix(".previous.yaml"))
+    # a run takes hours, so entries that are not kept are not thrown away
+    if len(entries) < len(old.get("questions", [])):
+        path.replace(path.with_suffix(".previous.yaml" if old["complete"] else ".partial.yaml"))
     _save(path, header, entries)
     return entries
 
