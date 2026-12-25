@@ -7,6 +7,7 @@ import yaml
 
 pytest.importorskip("langgraph")
 
+import anthropic  # noqa: E402
 import httpx  # noqa: E402
 import ollama  # noqa: E402
 from assistant_fakes import ScriptedModel, call  # noqa: E402
@@ -21,6 +22,7 @@ from assistant.warehouse import Result  # noqa: E402
 
 QUESTIONS = runner.load_questions()
 SUM = "select sum(gmv) from mart_olist.mart_orders"
+REQUEST = httpx.Request("POST", "https://example.com")
 COUNT = "select count(*) from mart_olist.mart_orders"
 
 
@@ -151,7 +153,7 @@ def test_run_saves_results_and_totals(evaluate):
     )
     assert code == 0 and names == ["ollama-a-b-3b-agent-dev.yaml"]
     first = saved["questions"][0]
-    assert first.pop("seconds") >= 0
+    assert first.pop("seconds") >= 0 and first.pop("fingerprint")
     assert first == {
         "id": "total",
         "group": "single",
@@ -162,6 +164,7 @@ def test_run_saves_results_and_totals(evaluate):
         "tokens": 0,
     }
     assert [q["passed"] for q in saved["questions"]] == [True, False, True]
+    assert saved["complete"]
     assert saved["totals"] == {
         "single": {"passed": 1, "questions": 2},
         "unanswerable": {"passed": 1, "questions": 1},
@@ -209,6 +212,17 @@ def test_a_crash_fails_one_question(evaluate, monkeypatch):
         ConnectionError("down"),
         httpx.ConnectError("down"),
         ollama.ResponseError("not found", 404),
+        ollama.ResponseError("server error", 500),
+        httpx.ReadError("lost"),
+        httpx.RemoteProtocolError("lost"),
+        httpx.ReadTimeout("slow"),
+        anthropic.APIConnectionError(request=REQUEST),
+        anthropic.BadRequestError(
+            "no credit", response=httpx.Response(400, request=REQUEST), body=None
+        ),
+        anthropic.InternalServerError(
+            "down", response=httpx.Response(500, request=REQUEST), body=None
+        ),
     ],
 )
 def test_model_problem_stops_the_run(evaluate, monkeypatch, capsys, error):
@@ -226,7 +240,7 @@ def test_model_problem_stops_the_run(evaluate, monkeypatch, capsys, error):
     assert code == 1 and len(calls) == 2
     # the finished question is kept, but there are no totals for a partial run
     assert [q["id"] for q in saved["questions"]] == ["a"]
-    assert "totals" not in saved
+    assert "totals" not in saved and saved["complete"] is False
     assert "Stopped at b" in capsys.readouterr().err
 
 
@@ -242,3 +256,96 @@ def test_bad_reference_query_stops_before_the_model(evaluate, capsys, sql):
     code, model, saved, _ = evaluate([item("ok", SUM), item("broken", sql)], [])
     assert code == 1 and model.calls == [] and saved is None
     assert "broken" in capsys.readouterr().err
+
+
+REFUSE = AIMessage("CANNOT ANSWER: no.")
+DOWN = ConnectionError("down")
+
+
+class FlakyModel(ScriptedModel):
+    """Raises a reply that is an error."""
+
+    def invoke(self, messages):
+        reply = super().invoke(messages)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+@pytest.fixture
+def flaky(evaluate, monkeypatch):
+    monkeypatch.setitem(globals(), "ScriptedModel", FlakyModel)
+    return evaluate
+
+
+def asked(model):
+    return [messages[-1].content for messages in model.calls]
+
+
+def test_resume_runs_only_the_rest(flaky):
+    questions = [item("a"), item("b"), item("c")]
+    assert flaky(questions, [REFUSE, DOWN])[0] == 1
+    code, model, saved, names = flaky(questions, [REFUSE] * 2, "--resume")
+    assert code == 0 and asked(model) == ["b?", "c?"] and len(names) == 1
+    assert [q["id"] for q in saved["questions"]] == ["a", "b", "c"]
+    assert saved["complete"] and saved["totals"]["all"] == {"passed": 3, "questions": 3}
+
+
+def test_resume_without_a_file_runs_everything(flaky):
+    _, model, _, _ = flaky([item("a")], [REFUSE], "--resume")
+    assert asked(model) == ["a?"]
+
+
+def test_resume_runs_changed_questions_again(flaky):
+    replies = [call("run_sql", query=SUM), AIMessage("30."), REFUSE, REFUSE]
+    flaky([item("sql", SUM), item("text"), item("same")], replies)
+    changed = [item("sql", COUNT), item("text") | {"question": "new?"}, item("same")]
+    _, model, saved, _ = flaky(changed, [REFUSE, REFUSE], "--resume")
+    assert asked(model) == ["sql?", "new?"]
+    assert [q["passed"] for q in saved["questions"]] == [False, True, True]
+
+
+def test_resume_runs_everything_again_after_a_prompt_change(flaky, monkeypatch):
+    flaky([item("a")], [REFUSE])
+    monkeypatch.setattr(runner, "SYSTEM_PROMPT", "new prompt")
+    _, model, _, _ = flaky([item("a")], [REFUSE], "--resume")
+    assert asked(model) == ["a?"]
+
+
+def test_resume_runs_crashed_questions_again(flaky):
+    flaky([item("a"), item("b")], [ValueError("boom"), REFUSE])
+    _, model, saved, _ = flaky([item("a"), item("b")], [REFUSE], "--resume")
+    assert asked(model) == ["a?"]
+    assert [q["passed"] for q in saved["questions"]] == [True, True]
+
+
+def test_resume_keeps_later_entries_when_it_stops_again(flaky):
+    flaky([item("a"), item("b")], [ValueError("boom"), REFUSE])
+    code, _, saved, _ = flaky([item("a"), item("b")], [DOWN], "--resume")
+    assert code == 1 and [q["id"] for q in saved["questions"]] == ["b"]
+
+
+def test_resume_ignores_a_file_of_another_model(flaky, tmp_path):
+    flaky([item("a")], [REFUSE])
+    path = tmp_path / "results/ollama-a-b-3b-agent-dev.yaml"
+    path.write_text(path.read_text().replace("ollama:a/b:3b", "ollama:a-b:3b"))
+    _, model, _, _ = flaky([item("a")], [REFUSE], "--resume")
+    assert asked(model) == ["a?"]
+
+
+def test_stopped_rerun_does_not_look_complete(flaky, tmp_path):
+    flaky([item("a")], [REFUSE])
+    code, _, _, names = flaky([item("a")], [DOWN])
+    folder = tmp_path / "results"
+    saved = yaml.safe_load((folder / "ollama-a-b-3b-agent-dev.yaml").read_text())
+    assert code == 1 and saved["questions"] == [] and saved["complete"] is False
+    # the older complete run is kept under another name
+    older = yaml.safe_load((folder / "ollama-a-b-3b-agent-dev.previous.yaml").read_text())
+    assert older["complete"] and len(names) == 2
+
+
+def test_a_bad_tool_call_fails_one_question(flaky):
+    error = ollama.ResponseError("error parsing tool call: raw='{', err=unexpected end", 500)
+    code, _, saved, _ = flaky([item("a"), item("b")], [error, REFUSE])
+    assert code == 0
+    assert [q["passed"] for q in saved["questions"]] == [False, True]
