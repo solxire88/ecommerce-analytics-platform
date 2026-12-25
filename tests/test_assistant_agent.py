@@ -104,3 +104,57 @@ def test_larger_limit_is_reached(toolbox):
     replies = [call("list_tables") for _ in range(21)]
     answer, _ = run(toolbox, *replies, max_tool_calls=20)
     assert answer.status == "gave_up" and len(answer.steps) == 20
+
+
+BAD_CALL = {"name": "run_sql", "args": "{", "id": "bad", "error": "bad JSON"}
+BROKEN_REPLIES = [
+    AIMessage(""),
+    AIMessage("", invalid_tool_calls=[BAD_CALL]),
+    AIMessage("Let me check.", invalid_tool_calls=[BAD_CALL]),
+    AIMessage('{"name": "run_sql", "arguments": {"query": "select 1"}}'),
+    AIMessage('<tool_call>{"name": "run_sql"}</tool_call>'),
+]
+
+
+@pytest.mark.parametrize("reply", BROKEN_REPLIES)
+def test_broken_reply_after_a_query_is_not_an_answer(toolbox, reply):
+    answer, _ = run(toolbox, call("run_sql", query=SUM), reply)
+    assert answer.status == "gave_up" and answer.sql == SUM
+    assert answer.text == "The model gave no usable answer."
+
+
+@pytest.mark.parametrize("reply", BROKEN_REPLIES)
+def test_broken_first_reply(toolbox, reply):
+    answer, _ = run(toolbox, reply)
+    assert answer.status == "no_query"
+    assert answer.text == "The model gave no usable answer."
+
+
+@pytest.mark.parametrize("text", ['{"name": "Olist"}', "[1, 2]", '{"name": ["run_sql"]}'])
+def test_other_json_is_an_answer(toolbox, text):
+    answer, _ = run(toolbox, call("run_sql", query=SUM), AIMessage(text))
+    assert (answer.status, answer.text) == ("answered", text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "**CANNOT ANSWER:** no cost data.",
+        "## Cannot answer: no cost data.",
+        "\"'cannot answer: no cost data.'\"",
+    ],
+)
+def test_refusal_with_markup(toolbox, text):
+    answer, _ = run(toolbox, AIMessage(text))
+    assert (answer.status, answer.text) == ("refused", text)
+
+
+def test_tool_call_without_an_id(toolbox):
+    first = AIMessage(
+        "", tool_calls=[{"name": "list_tables", "args": {}, "id": None} for _ in range(2)]
+    )
+    answer, model = run(toolbox, first, AIMessage("Done."))
+    assert len(answer.steps) == 2
+    ids = [c["id"] for c in model.calls[1][-3].tool_calls]
+    assert all(ids) and len(set(ids)) == 2
+    assert [m.tool_call_id for m in tool_messages(model, 1)] == ids

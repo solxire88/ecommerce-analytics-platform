@@ -1,7 +1,9 @@
 """The agent loop: the model calls tools until it can answer."""
 
+import json
 import operator
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Annotated, TypedDict
 
@@ -14,6 +16,7 @@ from assistant.tools import TOOL_NAMES, Toolbox
 from assistant.warehouse import Result
 
 MAX_TOOL_CALLS = 8
+NO_ANSWER = "The model gave no usable answer."
 
 
 @dataclass
@@ -71,8 +74,11 @@ def ask(
     if reply.tool_calls:
         status = "gave_up"
         text = f"Stopped after {max_tool_calls} tool calls without an answer."
-    elif text.startswith(REFUSAL_PREFIX):
+    elif text.lstrip("*#\"' ").upper().startswith(REFUSAL_PREFIX):
         status = "refused"
+    elif not text or reply.invalid_tool_calls or _is_tool_call(text):
+        status = "no_query" if state["result"] is None else "gave_up"
+        text = NO_ANSWER
     elif state["result"] is None:
         status = "no_query"
     else:
@@ -93,9 +99,24 @@ def ask(
     )
 
 
+def _is_tool_call(text: str) -> bool:
+    """True when the model wrote a tool call as plain text."""
+    if text.startswith("<tool_call>"):
+        return True
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return False
+    return isinstance(data, dict) and data.get("name") in TOOL_NAMES
+
+
 def _build_graph(model, toolbox: Toolbox, tool_names: tuple, max_tool_calls: int):
     def call_model(state: State) -> dict:
-        return {"messages": [model.invoke(state["messages"])]}
+        reply = model.invoke(state["messages"])
+        # some models send no id, but each call and its reply must share one
+        for request in reply.tool_calls:
+            request["id"] = request["id"] or f"call_{uuid.uuid4().hex}"
+        return {"messages": [reply]}
 
     def call_tools(state: State) -> dict:
         messages, steps, update = [], [], {}
