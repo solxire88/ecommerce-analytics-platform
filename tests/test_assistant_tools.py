@@ -1,3 +1,5 @@
+import pickle
+import subprocess
 import sys
 
 import duckdb
@@ -91,8 +93,25 @@ def test_big_sort_runs_out_of_memory(warehouse):
 # the hard process limit only exists on Linux
 @pytest.mark.skipif(sys.platform != "linux", reason="needs RLIMIT_AS")
 def test_big_range_runs_out_of_memory(warehouse):
-    # 2.4 GB in one step, which memory_limit does not count
-    _error_then_works(warehouse, "select count(*) from (select unnest(range(300000000)) x)")
+    # one large step, which memory_limit does not count; fails at once under the process limit
+    _error_then_works(warehouse, "select count(*) from (select unnest(range(150000000)) x)")
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs RLIMIT_AS")
+def test_query_script_limits_its_memory(db):
+    code = (
+        "import resource, runpy, sys; runpy.run_path(sys.argv[1], run_name='__main__'); "
+        "sys.stderr.write(str(resource.getrlimit(resource.RLIMIT_AS)[0]))"
+    )
+    child = subprocess.run(
+        [sys.executable, "-c", code, query_process.__file__],
+        input=pickle.dumps((str(db), "select 1", 5)),
+        capture_output=True,
+        timeout=30,
+        check=True,
+    )
+    assert 0 < int(child.stderr) <= query_process.PROCESS_BYTES
+    assert pickle.loads(child.stdout) == ("ok", ["1"], [(1,)])
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="needs RLIMIT_AS")
