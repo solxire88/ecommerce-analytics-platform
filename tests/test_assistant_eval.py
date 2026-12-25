@@ -1,0 +1,244 @@
+from collections import Counter
+from datetime import date, datetime
+from decimal import Decimal
+
+import pytest
+import yaml
+
+pytest.importorskip("langgraph")
+
+import httpx  # noqa: E402
+import ollama  # noqa: E402
+from assistant_fakes import ScriptedModel, call  # noqa: E402
+from langchain_core.messages import AIMessage  # noqa: E402
+
+from assistant.agent import Answer  # noqa: E402
+from assistant.eval import run as runner  # noqa: E402
+from assistant.eval.score import matches, passed  # noqa: E402
+from assistant.models import ModelError  # noqa: E402
+from assistant.sql_guard import check_query  # noqa: E402
+from assistant.warehouse import Result  # noqa: E402
+
+QUESTIONS = runner.load_questions()
+SUM = "select sum(gmv) from mart_olist.mart_orders"
+COUNT = "select count(*) from mart_olist.mart_orders"
+
+
+def R(cols, rows):
+    return Result(cols, rows, False)
+
+
+def test_column_names_and_extra_columns_are_ignored():
+    assert matches(R(["n"], [(5,)]), R(["total", "note"], [(5, "x")]), False)
+    assert matches(R(["s", "n"], [("SP", 1)]), R(["n", "s"], [(1, "SP")]), False)
+
+
+def test_missing_columns_fail():
+    assert not matches(R(["s", "n"], [("SP", 1)]), R(["s"], [("SP",)]), False)
+    # one column cannot stand for two
+    assert not matches(R(["a", "b"], [(1, 1)]), R(["a", "b"], [(1, 2)]), False)
+
+
+def test_small_numeric_tolerance():
+    assert matches(R(["a"], [(6.77,)]), R(["a"], [(6.7741,)]), False)
+    assert not matches(R(["a"], [(6.77,)]), R(["a"], [(0.0677,)]), False)
+    assert matches(R(["a"], [(Decimal("1000.500"),)]), R(["a"], [(1001.0,)]), False)
+
+
+def test_row_order_counts_only_when_asked():
+    a, b = R(["s"], [("SP",), ("RJ",)]), R(["s"], [("RJ",), ("SP",)])
+    assert matches(a, b, False) and not matches(a, b, True)
+    assert matches(a, a, True)
+
+
+def test_values_must_stay_in_the_same_row():
+    a = R(["s", "n"], [("SP", 1), ("RJ", 2)])
+    b = R(["s", "n"], [("SP", 2), ("RJ", 1)])
+    assert not matches(a, b, False)
+
+
+def test_each_row_is_used_once():
+    assert not matches(R(["n"], [(1,), (1,)]), R(["n"], [(1,), (2,)]), False)
+
+
+def test_date_matches_midnight_timestamp():
+    day = R(["d"], [(date(2017, 1, 1),)])
+    assert matches(day, R(["d"], [(datetime(2017, 1, 1),)]), False)
+    assert not matches(day, R(["d"], [(datetime(2017, 1, 1, 5),)]), False)
+
+
+def test_null_and_text_are_not_numbers():
+    assert matches(R(["n"], [(None,)]), R(["n"], [(None,)]), False)
+    assert not matches(R(["n"], [(0,)]), R(["n"], [(None,)]), False)
+    assert not matches(R(["n"], [(0,)]), R(["n"], [("0",)]), False)
+    assert not matches(R(["n"], [(1,)]), R(["n"], [(float("nan"),)]), False)
+
+
+def test_extra_rows_or_truncation_fail():
+    assert not matches(R(["n"], [(1,)]), R(["n"], [(1,), (2,)]), False)
+    assert not matches(R(["n"], [(1,)]), Result(["n"], [(1,)], True), False)
+
+
+def test_wide_result_is_scored_quickly():
+    names = [str(i) for i in range(25)]
+    wide = R(names, [tuple(range(row, row + 25)) for row in range(200)])
+    assert not matches(R(["a", "b", "c", "d"], [(-1, -2, -3, -4)] * 200), wide, False)
+
+
+def answer(status, result=None):
+    return Answer(status, "", None, result, [], 0, 0.0)
+
+
+def test_passed():
+    five, six = R(["n"], [(5,)]), R(["n"], [(6,)])
+    asked = {"group": "single"}
+    assert passed(asked, answer("answered", five), five)
+    assert not passed(asked, answer("answered", six), five)
+    for status in ("refused", "gave_up", "no_query"):
+        assert not passed(asked, answer(status, five), five)
+
+    impossible = {"group": "unanswerable"}
+    assert passed(impossible, answer("refused"), None)
+    assert not passed(impossible, answer("answered", five), None)
+
+
+def test_question_file():
+    assert len(QUESTIONS) == len({q["id"] for q in QUESTIONS}) == 40
+    assert Counter(q["group"] for q in QUESTIONS) == {"single": 18, "multi": 14, "unanswerable": 8}
+    test_split = [q["group"] for q in QUESTIONS if q["split"] == "test"]
+    assert Counter(test_split) == {"single": 4, "multi": 4, "unanswerable": 2}
+    assert {q["split"] for q in QUESTIONS} == {"dev", "test"}
+    for q in QUESTIONS:
+        assert set(q) <= {"id", "group", "split", "question", "reference_sql", "ordered"}
+        assert q["question"].strip()
+        assert ("reference_sql" in q) == (q["group"] != "unanswerable")
+        if "reference_sql" in q:
+            check_query(q["reference_sql"])
+
+
+# --- runner ---
+
+
+def item(name, sql=None, split="dev"):
+    group = "single" if sql else "unanswerable"
+    question = {"id": name, "group": group, "split": split, "question": f"{name}?"}
+    return question | ({"reference_sql": sql} if sql else {})
+
+
+@pytest.fixture
+def evaluate(monkeypatch, tmp_path, warehouse):
+    """Run the runner with a scripted model and a small database."""
+
+    def start(questions, replies, *options):
+        model = ScriptedModel(replies)
+        monkeypatch.setattr(runner, "load_questions", lambda: questions)
+        monkeypatch.setattr(runner, "make_model", lambda spec: model)
+        monkeypatch.setattr(runner, "Warehouse", lambda path: warehouse)
+        monkeypatch.setattr(runner, "RESULTS_DIR", tmp_path / "results")
+        code = runner.main(["--model", "ollama:a/b:3b", *options])
+        files = list((tmp_path / "results").glob("*"))
+        saved = yaml.safe_load(files[0].read_text(encoding="utf-8")) if files else None
+        return code, model, saved, [f.name for f in files]
+
+    return start
+
+
+def test_run_saves_results_and_totals(evaluate):
+    refusal = AIMessage("CANNOT ANSWER: no cost data.")
+    code, _, saved, names = evaluate(
+        [item("total", SUM), item("orders", COUNT), item("cost")],
+        [call("run_sql", query=SUM), AIMessage("30."), refusal, refusal],
+    )
+    assert code == 0 and names == ["ollama-a-b-3b-agent-dev.yaml"]
+    first = saved["questions"][0]
+    assert first.pop("seconds") >= 0
+    assert first == {
+        "id": "total",
+        "group": "single",
+        "passed": True,
+        "status": "answered",
+        "sql": SUM,
+        "tool_calls": 1,
+        "tokens": 0,
+    }
+    assert [q["passed"] for q in saved["questions"]] == [True, False, True]
+    assert saved["totals"] == {
+        "single": {"passed": 1, "questions": 2},
+        "unanswerable": {"passed": 1, "questions": 1},
+        "all": {"passed": 2, "questions": 3},
+    }
+
+
+def test_split_selects_questions(evaluate):
+    questions = [item("a"), item("b", split="test")]
+    replies = [AIMessage("CANNOT ANSWER: no.")] * 2
+    _, _, saved, _ = evaluate(questions, replies, "--split", "test")
+    assert [q["id"] for q in saved["questions"]] == ["b"]
+
+
+def test_baseline_gets_the_schema_and_one_query(evaluate):
+    replies = [call("run_sql", query=SUM), AIMessage("30.")]
+    _, model, saved, names = evaluate([item("total", SUM)], replies, "--mode", "baseline")
+    assert names == ["ollama-a-b-3b-baseline-dev.yaml"]
+    assert [tool["function"]["name"] for tool in model.tools] == ["run_sql"]
+    assert "- customer_state (VARCHAR): Two letter state" in model.calls[0][0].content
+    assert saved["questions"][0]["passed"]
+
+
+def test_a_crash_fails_one_question(evaluate, monkeypatch):
+    real, calls = runner.ask, []
+
+    def ask(question, *args, **options):
+        calls.append(question)
+        if len(calls) == 1:
+            raise ValueError("boom")
+        return real(question, *args, **options)
+
+    monkeypatch.setattr(runner, "ask", ask)
+    code, _, saved, _ = evaluate([item("a"), item("b")], [AIMessage("CANNOT ANSWER: no.")])
+    assert code == 0
+    assert [q["passed"] for q in saved["questions"]] == [False, True]
+    assert saved["questions"][0]["error"] == "ValueError: boom"
+    assert saved["questions"][0]["status"] == "error"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ModelError("no key"),
+        ConnectionError("down"),
+        httpx.ConnectError("down"),
+        ollama.ResponseError("not found", 404),
+    ],
+)
+def test_model_problem_stops_the_run(evaluate, monkeypatch, capsys, error):
+    real, calls = runner.ask, []
+
+    def ask(question, *args, **options):
+        calls.append(question)
+        if len(calls) == 2:
+            raise error
+        return real(question, *args, **options)
+
+    monkeypatch.setattr(runner, "ask", ask)
+    questions = [item("a"), item("b"), item("c")]
+    code, _, saved, _ = evaluate(questions, [AIMessage("CANNOT ANSWER: no.")] * 3)
+    assert code == 1 and len(calls) == 2
+    # the finished question is kept, but there are no totals for a partial run
+    assert [q["id"] for q in saved["questions"]] == ["a"]
+    assert "totals" not in saved
+    assert "Stopped at b" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "select nope from mart_olist.mart_orders",
+        "select 1 from mart_olist.mart_orders where gmv < 0",
+        "select unnest(range(300))",
+    ],
+)
+def test_bad_reference_query_stops_before_the_model(evaluate, capsys, sql):
+    code, model, saved, _ = evaluate([item("ok", SUM), item("broken", sql)], [])
+    assert code == 1 and model.calls == [] and saved is None
+    assert "broken" in capsys.readouterr().err
