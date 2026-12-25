@@ -9,54 +9,6 @@ from assistant import query_process
 from assistant.tools import TOOL_NAMES, Toolbox
 from assistant.warehouse import Warehouse
 
-DOCS = """
-version: 2
-models:
-  - name: mart_orders
-    description: One row per order
-    columns:
-      - name: order_id
-        description: Order key
-      - name: customer_state
-        description: Two letter state
-      - name: gmv
-        description: Item value plus freight
-"""
-
-
-@pytest.fixture
-def db(tmp_path):
-    path = tmp_path / "test.duckdb"
-    with duckdb.connect(str(path)) as con:
-        con.execute("create schema mart_olist")
-        con.execute("create schema raw_olist")
-        con.execute(
-            "create table mart_olist.mart_orders"
-            "(order_id varchar, customer_state varchar, gmv double)"
-        )
-        con.execute("insert into mart_olist.mart_orders values ('a','SP',10.0), ('b','RJ',20.0)")
-        con.execute("create table mart_olist.fact_orders (order_id varchar)")
-        con.execute("create table raw_olist.orders (order_id varchar)")
-    return path
-
-
-@pytest.fixture
-def docs(tmp_path):
-    path = tmp_path / "docs.yml"
-    path.write_text(DOCS)
-    return path
-
-
-@pytest.fixture
-def warehouse(db, docs):
-    return Warehouse(db, docs)
-
-
-@pytest.fixture
-def toolbox(warehouse):
-    return Toolbox(warehouse)
-
-
 def test_run_returns_rows(warehouse):
     r = warehouse.run("select sum(gmv) as total from mart_olist.mart_orders")
     assert (r.columns, r.rows, r.truncated) == (["total"], [(30.0,)], False)
