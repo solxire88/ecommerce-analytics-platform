@@ -9,6 +9,7 @@ import os
 import re
 from datetime import date, datetime
 from decimal import Decimal
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -19,6 +20,8 @@ from assistant.models import DEFAULT_MODEL, explain, make_model
 from assistant.tools import Toolbox
 from assistant.warehouse import Result, Warehouse
 
+# the Feira logo files. They are fixed files of this repository, never model or database text.
+BRAND = Path(__file__).parent / "brand"
 # the local models with results in assistant/eval/results
 LOCAL_MODELS = ("ollama:qwen2.5:3b", "ollama:granite4:3b")
 # more text in one cell would only slow the browser down
@@ -29,9 +32,8 @@ PLAIN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_ ]*")
 
 
 def main() -> None:
-    st.set_page_config(page_title="Ask the Olist data")
-    st.title("Ask the Olist data")
-    st.caption("The model can be wrong. Check the SQL before you use a number.")
+    st.set_page_config(page_title="Ask the market | Feira", page_icon=BRAND / "favicon.svg")
+    _header()
     db_path = os.environ.get("ASSISTANT_DB") or "data/olist.duckdb"
 
     with st.form("ask"):
@@ -43,7 +45,7 @@ def main() -> None:
             help="ollama:<name> runs on this machine. claude:<name> sends the question and "
             "query results to Anthropic and needs ANTHROPIC_API_KEY.",
         )
-        submitted = st.form_submit_button("Ask")
+        submitted = st.form_submit_button("Ask", type="primary")
 
     if submitted:
         # an old answer must not stay under a new question
@@ -63,6 +65,16 @@ def main() -> None:
         st.text(error)
     else:
         _show(answer)
+
+
+def _header() -> None:
+    mark = "mark-dark.svg" if st.context.theme.type == "dark" else "mark.svg"
+    st.image(BRAND / "awning.svg", width="stretch")
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.image(BRAND / mark, width=48)
+        st.title("Ask the market", anchor=False, width="content")
+    st.caption("The model can be wrong. Check the SQL before you use a number.")
+    st.caption("Feira answers from the public Olist dataset.")
 
 
 def _reply(question: str, spec: str, db_path: str) -> tuple:

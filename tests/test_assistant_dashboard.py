@@ -1,4 +1,5 @@
 import shutil
+import tomllib
 from pathlib import Path
 
 import duckdb
@@ -172,3 +173,12 @@ def test_make_target_and_config_stay_local():
     root = Path(APP).parents[1]
     assert "python -m streamlit run assistant/dashboard.py" in (root / "Makefile").read_text()
     assert 'address = "127.0.0.1"' in (root / ".streamlit" / "config.toml").read_text()
+
+
+def test_theme_fonts_are_served_from_the_repository():
+    root = Path(APP).parents[1]
+    config = tomllib.loads((root / ".streamlit" / "config.toml").read_text())
+    urls = [face["url"] for face in config["theme"]["fontFaces"]]
+    assert urls and all(url.startswith("app/static/") for url in urls)
+    assert all((root / "assistant" / url.removeprefix("app/")).is_file() for url in urls)
+    assert config["server"]["enableStaticServing"]

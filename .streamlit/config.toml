@@ -1,6 +1,8 @@
 [server]
 # the page runs queries and can use your API key, so only this machine may reach it
 address = "127.0.0.1"
+# serves assistant/static, so the fonts come from this machine and not from a font service
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false
@@ -8,3 +10,47 @@ gatherUsageStats = false
 [client]
 # hides the Deploy button
 toolbarMode = "minimal"
+
+# Feira colors and type, for the light and the dark setting of the browser
+[theme]
+font = "'Instrument Sans', sans-serif"
+headingFont = "'Bricolage Grotesque', sans-serif"
+codeFont = "'JetBrains Mono', monospace"
+headingFontWeights = [800, 700, 700]
+baseRadius = "none"
+buttonRadius = "none"
+
+[[theme.fontFaces]]
+family = "Instrument Sans"
+url = "app/static/instrument-sans.woff2"
+weight = "400 700"
+
+[[theme.fontFaces]]
+family = "Bricolage Grotesque"
+url = "app/static/bricolage-grotesque.woff2"
+weight = "200 800"
+
+[[theme.fontFaces]]
+family = "JetBrains Mono"
+url = "app/static/jetbrains-mono.woff2"
+weight = "100 800"
+
+[theme.light]
+primaryColor = "#B8361A"
+backgroundColor = "#F6F5F8"
+secondaryBackgroundColor = "#FFFFFF"
+codeBackgroundColor = "#FFFFFF"
+textColor = "#2E1647"
+linkColor = "#2A62B8"
+borderColor = "#DDD8E4"
+chartCategoricalColors = ["#2A62B8", "#CC3D1C", "#BF8B00", "#1F8A5B", "#8B4FB0"]
+
+[theme.dark]
+primaryColor = "#B8361A"
+backgroundColor = "#221033"
+secondaryBackgroundColor = "#2E1647"
+codeBackgroundColor = "#1A0C29"
+textColor = "#F6F5F8"
+linkColor = "#4C86DB"
+borderColor = "#46325A"
+chartCategoricalColors = ["#4C86DB", "#CE4B2C", "#C09010", "#259A6C", "#A978D0"]

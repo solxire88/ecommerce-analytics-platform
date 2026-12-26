@@ -1,6 +1,10 @@
-# Olist Data Platform
+# Feira
 
-A batch data platform on Google Cloud that takes Brazilian e-commerce orders (the public [Olist dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)) from a Postgres database to analytics-ready BigQuery tables. Airflow schedules the run, Python scripts move the data, dbt models it into a star schema, and Terraform provisions the cloud side.
+![Feira. Ask the market. Marketplace analytics on the public Olist dataset.](docs/images/feira-banner.svg)
+
+**Ask the market.**
+
+A feira is a Brazilian street market: many stalls, one place, and you can ask anyone behind a counter a straight question. Feira is a batch data platform on Google Cloud that takes Brazilian e-commerce orders (the public [Olist dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)) from a Postgres database to analytics-ready BigQuery tables. Airflow schedules the run, Python scripts move the data, dbt models it into a star schema, and Terraform provisions the cloud side. Built on the public Olist dataset; Olist does not make or endorse Feira.
 
 ![Architecture](docs/images/architecture.svg)
 
