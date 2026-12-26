@@ -14,6 +14,7 @@ A batch data platform on Google Cloud that takes Brazilian e-commerce orders (th
 - [dbt lineage](#dbt-lineage)
 - [Repository layout](#repository-layout)
 - [Getting started](#getting-started)
+- [Ask the data](#ask-the-data)
 - [Design decisions](#design-decisions)
 - [Status](#status)
 
@@ -153,6 +154,7 @@ ecommerce-analytics-platform/
 │                         load_csv_to_postgres, check_connections
 ├── transformation/
 │   └── dbt/              models/ (staging, intermediate, marts), macros, tests, analyses
+├── assistant/            text-to-SQL agent: command line, browser page, evaluation
 ├── bi/                   Metabase dashboards defined in code
 ├── database/             init_schema.sql for the source Postgres
 ├── requirements/         base, airflow and dbt pins kept apart so they do not collide
@@ -209,6 +211,32 @@ cd transformation/dbt && dbt deps && dbt run --profiles-dir . && dbt test --prof
 
 Run a single dbt test with `dbt test --select <test_name> --profiles-dir .`.
 
+## Ask the data
+
+A local assistant turns a question into one read-only SQL query over the `mart_olist` tables of `data/olist.duckdb`, then answers from the result. Build the database first (see above), install the extra packages, and pull a model with [Ollama](https://ollama.com):
+
+```bash
+pip install -r requirements/base.txt -r requirements/assistant.txt
+ollama pull qwen2.5:3b
+make ask Q="How many valid orders were placed in 2017?"    # command line
+make ask-ui                                                # browser page on http://localhost:8501
+```
+
+The page shows the answer, the SQL that ran, the rows, a chart for a simple label and number result, and each tool call. A reply that is not an answer (refused, gave up, no query) is marked as such. It listens on this machine only, and it has no login.
+
+The model is `ollama:<name>` or `claude:<name>`. Set the default with `ASSISTANT_MODEL` (else `ollama:qwen2.5:3b`), and use `make ask-ui DB=<file>` for another database. A Claude model needs `ANTHROPIC_API_KEY`, and sends the question, table descriptions and query results to Anthropic.
+
+Model SQL is checked (one `SELECT` over `mart_olist` only) and runs in a separate process on a read-only connection, with limits on time, memory and rows.
+
+**Accuracy is low with small local models.** Results on the 30 dev questions, which were also used to tune the prompt, from `assistant/eval/results/`:
+
+| Model | Answerable questions right | Unanswerable questions refused | Median time |
+|---|---|---|---|
+| `ollama:qwen2.5:3b` | 3 of 24 | 6 of 6 | 49 s |
+| `ollama:granite4:3b` | 12 of 24 | 1 of 6 | 137 s |
+
+`qwen2.5:3b` refuses most questions, including ones the data can answer. `granite4:3b` answers more of them, but also answers questions the data cannot. Check the SQL either way. The test split has not been run.
+
 ## Design decisions
 
 - **Parquet in a lake before the warehouse.** Daily snapshots can be replayed into BigQuery without touching the source.
@@ -236,6 +264,7 @@ The other six, the Airflow DAGs and dbt lineage are in [docs/screenshots.md](doc
 | Docs: architecture, data dictionary, ADRs, runbooks, setup guides | Implemented |
 | Postgres → Parquet → BigQuery raw, then dbt models and tests (BigQuery sandbox) | Verified |
 | Cloud Storage load, Airflow DAGs and Terraform against a live GCP project | Not verified yet |
+| [Text-to-SQL assistant](#ask-the-data) on the local DuckDB file | Implemented; accuracy with small local models is low |
 | [Metabase dashboards](bi/metabase/README.md) on the BigQuery marts, built from code | Implemented |
 | Great Expectations, Airbyte | Planned. Not in the repo yet |
 | Alerting, incremental models | Not started |

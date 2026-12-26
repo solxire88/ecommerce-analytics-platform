@@ -53,6 +53,10 @@ class Warehouse:
         if not self._marts:
             raise FileNotFoundError(f"The marts are not built in {db_path}. {BUILD_HINT}")
 
+    def close(self) -> None:
+        """Release the database file."""
+        self._connection.close()
+
     def tables(self) -> dict[str, str]:
         """Return mart name: description."""
         return {name: _one_line(self._docs[name].get("description")) for name in self._marts}
