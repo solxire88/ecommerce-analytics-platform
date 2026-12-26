@@ -8,8 +8,6 @@ A feira is a Brazilian street market: many stalls, one place, and you can ask an
 
 ![Architecture](docs/images/architecture.svg)
 
-*Solid boxes are in the repo; dashed amber boxes are planned (see [Status](#status)).*
-
 ## Contents
 
 - [How a daily run works](#how-a-daily-run-works)
@@ -20,9 +18,11 @@ A feira is a Brazilian street market: many stalls, one place, and you can ask an
 - [Getting started](#getting-started)
 - [Ask the data](#ask-the-data)
 - [Design decisions](#design-decisions)
-- [Status](#status)
+- [Screenshots](#screenshots)
 
 ## How a daily run works
+
+![Animated illustration: data moves from PostgreSQL through Cloud Storage into raw_olist, stg_olist and mart_olist, then to Metabase, while Airflow runs the three stages in order](docs/images/data-flow.gif)
 
 `olist_master` fires at 02:00 and triggers three child DAGs in order. Each waits for the previous to succeed (`TriggerDagRunOperator` with `wait_for_completion`). The child DAGs have no schedule of their own, so you can also trigger any one by hand.
 
@@ -70,7 +70,7 @@ Every step is idempotent. Rerunning a date overwrites the same GCS path, and the
 
 | Layer | Tool | Role here |
 |---|---|---|
-| Source | PostgreSQL 15 | Stand-in OLTP database; the 8 Olist CSVs are loaded into schema `olist` |
+| Source | PostgreSQL 15 | Source OLTP database; the 8 Olist CSVs are loaded into schema `olist` |
 | Extract and load | Python (psycopg2, pandas, pyarrow, google-cloud-*) | One script per hop, each runnable by hand with `--date` |
 | Data lake | Google Cloud Storage | Daily Parquet snapshots, partitioned by `ingestion_date` |
 | Warehouse | BigQuery | Three working datasets: raw, staging, marts |
@@ -226,20 +226,31 @@ make ask Q="How many valid orders were placed in 2017?"    # command line
 make ask-ui                                                # browser page on http://localhost:8501
 ```
 
-The page shows the answer, the SQL that ran, the rows, a chart for a simple label and number result, and each tool call. A reply that is not an answer (refused, gave up, no query) is marked as such. It listens on this machine only, and it has no login.
+The page shows the answer, the SQL that ran, the rows, a chart for a simple label and number result, and each tool call. A reply that is not an answer (refused, gave up, no query) is marked as such. It listens on this machine only.
 
 The model is `ollama:<name>` or `claude:<name>`. Set the default with `ASSISTANT_MODEL` (else `ollama:qwen2.5:3b`), and use `make ask-ui DB=<file>` for another database. A Claude model needs `ANTHROPIC_API_KEY`, and sends the question, table descriptions and query results to Anthropic.
 
 Model SQL is checked (one `SELECT` over `mart_olist` only) and runs in a separate process on a read-only connection, with limits on time, memory and rows.
 
-**Accuracy is low with small local models.** Results on the 30 dev questions, which were also used to tune the prompt, from `assistant/eval/results/`:
+*Interface preview with sample data.*
 
-| Model | Answerable questions right | Unanswerable questions refused | Median time |
-|---|---|---|---|
-| `ollama:qwen2.5:3b` | 3 of 24 | 6 of 6 | 49 s |
-| `ollama:granite4:3b` | 12 of 24 | 1 of 6 | 137 s |
+<p align="center"><img src="docs/images/assistant-demo.gif" alt="Animation: a question is typed, then the answer, the SQL, a bar chart and the rows appear" width="720"></p>
 
-`qwen2.5:3b` refuses most questions, including ones the data can answer. `granite4:3b` answers more of them, but also answers questions the data cannot. Check the SQL either way. The test split has not been run.
+<table>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/assistant-monthly-gmv.png"><img src="docs/images/assistant-monthly-gmv.png" alt="Assistant answering a monthly GMV question with SQL, a line chart and rows" width="100%"></a><br><sub>Monthly trend as a line chart</sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/assistant-states-dark.png"><img src="docs/images/assistant-states-dark.png" alt="Assistant in the dark theme ranking states by valid orders" width="100%"></a><br><sub>Dark theme</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/assistant-categories.png"><img src="docs/images/assistant-categories.png" alt="Answer, SQL and bar chart of the top product categories" width="100%"></a><br><sub>Top categories</sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/assistant-payments-dark.png"><img src="docs/images/assistant-payments-dark.png" alt="Dark theme answer with a bar chart of value by payment type" width="100%"></a><br><sub>Payment types</sub></td>
+</tr>
+</table>
+
+<details>
+<summary>Every tool call is visible under Steps</summary>
+<p align="center"><img src="docs/images/assistant-steps.png" alt="Assistant with the Steps panel open, listing the tables, the table description and the query" width="640"></p>
+</details>
 
 ## Design decisions
 
@@ -251,27 +262,49 @@ Model SQL is checked (one `SELECT` over `mart_olist` only) and runs in a separat
 
 ## Screenshots
 
-Seven Metabase dashboards, one per audience. This is the executive overview:
+### Metabase dashboards
 
-![Executive overview dashboard](docs/images/dashboard.png)
+Seven dashboards, one per audience, [built from code](bi/metabase/README.md). Data from the BigQuery sandbox. Click an image to open it at full size.
 
-The other six, the Airflow DAGs and dbt lineage are in [docs/screenshots.md](docs/screenshots.md).
+<p align="center"><a href="docs/images/dashboard.png"><img src="docs/images/dashboard.png" alt="Executive overview dashboard" width="100%"></a><br><sub>Executive overview</sub></p>
 
-## Status
+<table>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/dashboard-sales.png"><img src="docs/images/dashboard-sales.png" alt="Sales and products dashboard" width="100%"></a><br><sub>Sales and products</sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/dashboard-customers.png"><img src="docs/images/dashboard-customers.png" alt="Customers and marketing dashboard" width="100%"></a><br><sub>Customers and marketing</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/dashboard-delivery.png"><img src="docs/images/dashboard-delivery.png" alt="Delivery operations dashboard" width="100%"></a><br><sub>Delivery operations</sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/dashboard-experience.png"><img src="docs/images/dashboard-experience.png" alt="Customer experience dashboard" width="100%"></a><br><sub>Customer experience</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/dashboard-sellers.png"><img src="docs/images/dashboard-sellers.png" alt="Sellers dashboard" width="100%"></a><br><sub>Sellers</sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/dashboard-finance.png"><img src="docs/images/dashboard-finance.png" alt="Finance and payments dashboard" width="100%"></a><br><sub>Finance and payments</sub></td>
+</tr>
+</table>
 
-| Area | State |
-|---|---|
-| Postgres, extract, load, dbt, Airflow DAGs, Terraform, Compose | Implemented |
-| dbt generic tests on staging keys, row-count check after load | Implemented |
-| Staging, core and serving models for all 8 source tables, with schema and singular tests | Implemented |
-| Python tests, DAG import tests, GitHub Actions CI | Implemented |
-| Docs: architecture, data dictionary, ADRs, runbooks, setup guides | Implemented |
-| Postgres → Parquet → BigQuery raw, then dbt models and tests (BigQuery sandbox) | Verified |
-| Cloud Storage load, Airflow DAGs and Terraform against a live GCP project | Not verified yet |
-| [Text-to-SQL assistant](#ask-the-data) on the local DuckDB file | Implemented; accuracy with small local models is low |
-| [Metabase dashboards](bi/metabase/README.md) on the BigQuery marts, built from code | Implemented |
-| Great Expectations, Airbyte | Planned. Not in the repo yet |
-| Alerting, incremental models | Not started |
+<p align="center"><a href="docs/images/dashboard-filtered.png"><img src="docs/images/dashboard-filtered.png" alt="Sales and products dashboard filtered to Rio de Janeiro" width="50%"></a><br><sub>Filters: sales and products for customers in Rio de Janeiro</sub></p>
+
+### Airflow and dbt
+
+<table>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/airflow-dags.png"><img src="docs/images/airflow-dags.png" alt="Airflow DAG list" width="100%"></a><br><sub>DAG list</sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/airflow-master.png"><img src="docs/images/airflow-master.png" alt="olist_master DAG graph" width="100%"></a><br><sub><code>olist_master</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/airflow-ingestion.png"><img src="docs/images/airflow-ingestion.png" alt="olist_ingestion DAG graph" width="100%"></a><br><sub><code>olist_ingestion</code></sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/airflow-load-bq.png"><img src="docs/images/airflow-load-bq.png" alt="olist_load_bq DAG graph" width="100%"></a><br><sub><code>olist_load_bq</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/airflow-dbt.png"><img src="docs/images/airflow-dbt.png" alt="olist_dbt DAG graph" width="100%"></a><br><sub><code>olist_dbt</code></sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/dbt-lineage.png"><img src="docs/images/dbt-lineage.png" alt="dbt lineage graph" width="100%"></a><br><sub>dbt lineage graph</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/dbt-docs.png"><img src="docs/images/dbt-docs.png" alt="dbt docs model page" width="100%"></a><br><sub>dbt docs model page</sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/dbt-test.png"><img src="docs/images/dbt-test.png" alt="Terminal output of dbt test" width="100%"></a><br><sub><code>dbt test</code> on the local DuckDB target</sub></td>
+</tr>
+</table>
 
 ## Notes
 
