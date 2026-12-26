@@ -151,7 +151,7 @@ flowchart LR
 ## Repository layout
 
 ```
-ecommerce-analytics-platform/
+feira/
 ├── infrastructure/
 │   └── terraform/        modules/ (gcs, bigquery, iam) + environments/ (dev, prod)
 ├── orchestration/
