@@ -1,4 +1,4 @@
-.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build ask
+.PHONY: help install lint test dbt-parse up down logs ingest load dbt-run dbt-test local-install local-load local-build ask ask-ui
 
 DATE ?= $(shell date +%F)
 
@@ -22,6 +22,7 @@ help:
 	@echo "  make local-load     CSVs to data/olist.duckdb"
 	@echo "  make local-build    build and test all models on DuckDB"
 	@echo "  make ask            ask the data a question (Q=\"...\")"
+	@echo "  make ask-ui         ask the data in a browser (DB=data/olist.duckdb)"
 
 install:
 	./ops/setup_env.sh
@@ -70,3 +71,8 @@ local-build:
 override export Q := $(value Q)
 ask:
 	python -m assistant "$$Q"
+
+# python -m puts the repository on the import path
+DB ?= data/olist.duckdb
+ask-ui:
+	ASSISTANT_DB="$(DB)" python -m streamlit run assistant/dashboard.py

@@ -1,0 +1,10 @@
+[server]
+# the page runs queries and can use your API key, so only this machine may reach it
+address = "127.0.0.1"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# hides the Deploy button
+toolbarMode = "minimal"
