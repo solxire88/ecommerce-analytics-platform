@@ -2,99 +2,341 @@ version: 2
 
 models:
   - name: mart_sales_summary
-    description: Sales per month
+    description: >-
+      One row per month over all orders, including canceled ones. gross_revenue includes canceled
+      orders, so use mart_orders for GMV. Full months are 2017-01 to 2018-08.
     columns:
       - name: order_month
+        description: First day of the purchase month. Full months are 2017-01 to 2018-08.
         data_tests: [unique, not_null]
+      - name: year
+        description: Purchase year
+      - name: month
+        description: Purchase month number, 1 to 12
+      - name: total_orders
+        description: All orders of the month, any status
+      - name: unique_customers
+        description: Distinct people who ordered in the month, any status
+      - name: gross_revenue
+        description: >-
+          Item value plus freight of all orders, including canceled orders. Not the normal GMV:
+          use mart_orders with is_valid = 1 for that.
+      - name: total_freight
+        description: Freight of all orders
+      - name: total_payment_received
+        description: Sum of payments of all orders
+      - name: avg_order_value
+        description: Average item value plus freight per order, over all orders
+      - name: avg_delivery_days
+        description: Average days from purchase to delivery, null when nothing was delivered
+      - name: delivered_orders
+        description: Orders with status delivered
+      - name: canceled_orders
+        description: Orders with status canceled
+      - name: delivery_rate_pct
+        description: delivered_orders as a percentage (0 to 100) of total_orders
 
   - name: mart_product_performance
-    description: Revenue and volume per category and product, delivered orders only
+    description: >-
+      One row per product and year, delivered orders only. Category names use underscores,
+      for example health_beauty.
     columns:
       - name: product_category
+        description: >-
+          Category in English, with underscores (health_beauty). mart_order_items uses spaces.
         data_tests: [not_null]
+      - name: product_key
+        description: Product id. There are no product names in the data.
+      - name: year
+        description: Purchase year
+      - name: total_orders
+        description: >-
+          Delivered orders that contain the product. Do not sum across products to count orders.
+      - name: total_revenue
+        description: Item value without freight
+      - name: total_freight
+        description: Freight
+      - name: total_gmv
+        description: >-
+          GMV, item value plus freight, delivered orders only. This is customer spend,
+          not Olist revenue.
+      - name: avg_price
+        description: Average item price
+      - name: units_sold
+        description: Number of items sold
 
   - name: mart_customer_intelligence
-    description: Customer segments by order count and spend
+    description: >-
+      One row per person with at least one valid order (not canceled or unavailable, with items),
+      with segments by order count and spend. Spend here excludes freight.
     columns:
       - name: customer_key
+        description: Id of the person
         data_tests: [unique, not_null]
+      - name: customer_city
+        description: City of the latest order
+      - name: customer_state
+        description: Two letter Brazilian state of the latest order
+      - name: total_orders
+        description: Number of valid orders
+      - name: total_spent
+        description: Item value of valid orders, without freight, so lower than GMV
+      - name: avg_order_value
+        description: Average item value per valid order, without freight
+      - name: first_order_at
+        description: Time of the first valid order
+      - name: last_order_at
+        description: Time of the latest valid order
+      - name: customer_lifetime_days
+        description: Days between the first and latest valid order
+      - name: recency_days
+        description: Days from the latest order to the last order date in the data
       - name: customer_segment
+        description: "By valid orders: Champion 5 or more, Loyal 3 to 4, Returning 2, One-time 1"
         data_tests:
           - accepted_values:
               values: [Champion, Loyal, Returning, One-time]
       - name: value_segment
+        description: >-
+          By total_spent: High Value from 1000, Mid Value from 300, Low Value below 300
         data_tests:
           - accepted_values:
               values: [High Value, Mid Value, Low Value]
 
   - name: mart_orders
-    description: One row per order with delivery, review and repeat-purchase facts
+    description: >-
+      One row per order with delivery, review and repeat-purchase facts. Filter is_valid = 1
+      normally. GMV is item value plus freight: customer spend, not Olist revenue. Full months are
+      2017-01 to 2018-08.
     columns:
       - name: order_id
+        description: Order id
         data_tests: [unique, not_null]
-      - name: order_date
-        data_tests: [not_null]
+      - name: customer_key
+        description: Id of the person who ordered
       - name: customer_state
+        description: Two letter Brazilian state of the customer
         data_tests: [not_null]
+      - name: order_date
+        description: Purchase date
+        data_tests: [not_null]
+      - name: order_month
+        description: First day of the purchase month. Full months are 2017-01 to 2018-08.
+      - name: purchase_hour
+        description: Hour of purchase, 0 to 23
+      - name: order_status
+        description: Order status
       - name: is_valid
-        description: 1 when the order is not canceled or unavailable and has at least one item
+        description: >-
+          1 when the order is not canceled or unavailable and has at least one item.
+          Filter is_valid = 1 normally.
         data_tests:
           - not_null
           - accepted_values:
               values: [0, 1]
               quote: false
       - name: is_delivered
+        description: 1 when the status is delivered and there is a delivery time
         data_tests:
           - accepted_values:
               values: [0, 1]
               quote: false
+      - name: customer_order_number
+        description: >-
+          1 for the person's first valid order, 2 for the second, and so on. Null when not valid.
+      - name: total_items
+        description: Number of items in the order
+      - name: seller_count
+        description: Number of distinct sellers in the order
+      - name: item_value
+        description: Item value without freight
+      - name: freight_value
+        description: Freight
+      - name: gmv
+        description: >-
+          GMV, item value plus freight. This is customer spend, not Olist revenue.
+      - name: paid_value
+        description: Sum of the order's payments
+      - name: review_score
+        description: Score of the latest review, 1 to 5, null without a review
+      - name: delivery_days
+        description: Days from purchase to delivery, null when not delivered
+      - name: promised_days
+        description: Days from purchase to the promised date, null when not delivered
+      - name: days_after_promise
+        description: Days from the promised date to delivery, negative when early
       - name: is_late
         description: 1 when delivered after the promised date, null when not delivered
         data_tests:
           - accepted_values:
               values: [0, 1]
               quote: false
+      - name: is_shipped_late
+        description: >-
+          1 when the carrier got the order after the shipping limit, null when not delivered
+          or the time is missing
+      - name: approval_days
+        description: Days from purchase to payment approval, delivered orders only
+      - name: handling_days
+        description: >-
+          Days from approval to carrier, delivered orders only. A few are negative (bad source data).
+      - name: transit_days
+        description: >-
+          Days from carrier to customer, delivered orders only. A few are negative (bad source data).
 
   - name: mart_order_items
-    description: One row per order item with order, product and seller attributes
+    description: >-
+      One row per order item with order, product and seller attributes. Filter is_valid = 1
+      normally. Category names use spaces, for example health beauty.
     columns:
       - name: order_id
+        description: Order id. Count orders with count(distinct order_id).
         data_tests:
           - not_null
           - relationships:
               to: ref('mart_orders')
               field: order_id
+      - name: order_item_id
+        description: Item number inside the order, starting at 1
+      - name: order_date
+        description: Purchase date
+      - name: order_month
+        description: First day of the purchase month. Full months are 2017-01 to 2018-08.
+      - name: order_status
+        description: Order status
+      - name: is_valid
+        description: >-
+          1 when the order is not canceled or unavailable and has at least one item.
+          Filter is_valid = 1 normally.
+      - name: customer_state
+        description: Two letter Brazilian state of the customer
+      - name: product_key
+        description: Product id. There are no product names in the data.
       - name: product_category
+        description: >-
+          Category in English, with spaces (health beauty). mart_product_performance uses
+          underscores.
         data_tests: [not_null]
+      - name: seller_key
+        description: Seller id
       - name: seller_state
+        description: Two letter Brazilian state of the seller
         data_tests: [not_null]
+      - name: item_value
+        description: Item price without freight
+      - name: freight_value
+        description: Freight of the item
+      - name: gmv
+        description: >-
+          GMV, item value plus freight. This is customer spend, not Olist revenue.
+      - name: is_late
+        description: 1 when the order arrived after the promised date, null when not delivered
+      - name: is_shipped_late
+        description: >-
+          1 when the carrier got the order after its latest shipping limit, null when not delivered
+          or the time is missing
+      - name: review_score
+        description: Score of the order's latest review, 1 to 5, the same on all its items
 
   - name: mart_payments
-    description: One row per payment with order attributes
+    description: >-
+      One row per payment with order attributes. An order can have several payments. Filter
+      is_valid = 1 normally.
     columns:
       - name: order_id
+        description: Order id. Count orders with count(distinct order_id).
         data_tests:
           - not_null
           - relationships:
               to: ref('mart_orders')
               field: order_id
+      - name: payment_sequential
+        description: Payment number inside the order
+      - name: order_date
+        description: Purchase date
+      - name: order_month
+        description: First day of the purchase month. Full months are 2017-01 to 2018-08.
+      - name: order_status
+        description: Order status
+      - name: is_valid
+        description: >-
+          1 when the order is not canceled or unavailable and has at least one item.
+          Filter is_valid = 1 normally.
+      - name: customer_state
+        description: Two letter Brazilian state of the customer
       - name: payment_type
+        description: Payment method
         data_tests:
           - accepted_values:
               values: [credit card, boleto, voucher, debit card, not defined]
+      - name: installments
+        description: Number of installments chosen
+      - name: payment_value
+        description: Amount of this payment
 
   - name: mart_seller_scorecard
-    description: One row per seller with volume, service levels and a status
+    description: >-
+      One row per seller with at least one valid order, with volume, service levels and a status.
+      Covers all time.
     columns:
       - name: seller_key
+        description: Seller id
         data_tests: [unique, not_null]
+      - name: seller_code
+        description: First 8 characters of seller_key, for labels
+      - name: seller_state
+        description: Two letter Brazilian state of the seller
+      - name: first_order_date
+        description: Date of the first valid order
+      - name: last_order_date
+        description: Date of the latest valid order
+      - name: days_since_last_order
+        description: Days from last_order_date to the last order date in the data
+      - name: orders
+        description: Number of valid orders
+      - name: gmv
+        description: >-
+          GMV, item value plus freight of valid orders. This is customer spend,
+          not Olist revenue.
+      - name: gmv_share
+        description: Share of all GMV, as a fraction from 0 to 1
+      - name: gmv_rank
+        description: Rank by GMV, 1 is the largest
+      - name: gmv_tier
+        description: Group by GMV rank, from the top 1% to the bottom 50%
+      - name: avg_review_score
+        description: Average review score per order, 1 to 5
+      - name: late_delivery_rate
+        description: Share of delivered orders that arrived late, as a fraction from 0 to 1
+      - name: late_shipping_rate
+        description: >-
+          Share of delivered orders handed to the carrier late, as a fraction from 0 to 1
       - name: seller_status
+        description: >-
+          Inactive: no order for over 90 days. Too few orders: under 30. Needs action: review below
+          3.8 or late shipping above 0.15. Otherwise Healthy.
         data_tests:
           - accepted_values:
               values: [Healthy, Needs action, Too few orders, Inactive]
 
   - name: mart_customer_cohorts
-    description: Repeat purchase rate per first-order month
+    description: >-
+      Repeat purchase rate per month of each person's first valid order
     columns:
       - name: cohort_month
+        description: First day of the month of the first order. Full months are 2017-01 to 2018-08.
         data_tests: [unique, not_null]
+      - name: new_customers
+        description: People whose first valid order was in this month
+      - name: repeat_30d
+        description: >-
+          Fraction (0 to 1) of the cohort that ordered again within 30 days. Null until the whole
+          cohort has had 30 days.
+      - name: repeat_90d
+        description: >-
+          Fraction (0 to 1) of the cohort that ordered again within 90 days. Null until the whole
+          cohort has had 90 days.
+      - name: repeat_180d
+        description: >-
+          Fraction (0 to 1) of the cohort that ordered again within 180 days. Null until the whole
+          cohort has had 180 days.

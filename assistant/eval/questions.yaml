@@ -1,0 +1,465 @@
+# 40 questions with a reference query for each one the data can answer.
+# "ordered: true" means the row order counts. The test split is not used to tune the prompt.
+
+# --- single: one table, one step ---
+- id: valid_orders_2017
+  group: single
+  split: dev
+  question: How many valid orders were placed in 2017?
+  reference_sql: |
+    select count(*) as valid_orders
+    from mart_olist.mart_orders
+    where is_valid = 1
+      and order_date between date '2017-01-01' and date '2017-12-31'
+
+- id: gmv_jan_aug_2018
+  group: single
+  split: dev
+  question: What was the total GMV of valid orders placed from January to August 2018, in reais?
+  reference_sql: |
+    select sum(gmv) as gmv
+    from mart_olist.mart_orders
+    where is_valid = 1
+      and order_date between date '2018-01-01' and date '2018-08-31'
+
+- id: average_order_value
+  group: single
+  split: dev
+  question: >-
+    What is the average GMV per valid order over all time, in reais with 2 decimals?
+  reference_sql: |
+    select avg(gmv) as average_order_value
+    from mart_olist.mart_orders
+    where is_valid = 1
+
+- id: orders_by_status
+  group: single
+  split: dev
+  question: >-
+    How many orders are there in each order status, over all time and including canceled orders?
+    Give one row per status.
+  reference_sql: |
+    select order_status, count(*) as orders
+    from mart_olist.mart_orders
+    group by order_status
+
+- id: top_states_by_orders
+  group: single
+  split: test
+  ordered: true
+  question: >-
+    Which 5 customer states have the most valid orders over all time? Give the state and its
+    number of valid orders, largest first.
+  reference_sql: |
+    select customer_state, count(*) as valid_orders
+    from mart_olist.mart_orders
+    where is_valid = 1
+    group by customer_state
+    order by valid_orders desc
+    limit 5
+
+- id: top_categories_by_gmv
+  group: single
+  split: dev
+  ordered: true
+  question: >-
+    Which 5 product categories have the highest GMV from items of valid orders over all time?
+    Give the category and its GMV in reais, largest first.
+  reference_sql: |
+    select product_category, sum(gmv) as gmv
+    from mart_olist.mart_order_items
+    where is_valid = 1
+    group by product_category
+    order by gmv desc
+    limit 5
+
+- id: payment_value_by_type
+  group: single
+  split: test
+  question: >-
+    What is the total payment value of valid orders for each payment type over all time, in reais?
+    Give one row per payment type.
+  reference_sql: |
+    select payment_type, sum(payment_value) as payment_value
+    from mart_olist.mart_payments
+    where is_valid = 1
+    group by payment_type
+
+- id: credit_card_installments
+  group: single
+  split: dev
+  question: >-
+    What is the average number of installments per credit card payment, for valid orders over all
+    time? Give 2 decimals.
+  reference_sql: |
+    select avg(installments) as average_installments
+    from mart_olist.mart_payments
+    where is_valid = 1
+      and payment_type = 'credit card'
+
+- id: late_delivery_rate
+  group: single
+  split: dev
+  question: >-
+    What percentage of delivered orders arrived after the promised date, over all time? Give a
+    number from 0 to 100 with 2 decimals.
+  reference_sql: |
+    select 100.0 * avg(is_late) as late_pct
+    from mart_olist.mart_orders
+    where is_delivered = 1
+
+- id: average_review_score
+  group: single
+  split: test
+  question: >-
+    What is the average review score of valid orders that have a review, over all time? Count each
+    order once and give 2 decimals.
+  reference_sql: |
+    select avg(review_score) as average_score
+    from mart_olist.mart_orders
+    where is_valid = 1
+
+- id: orders_per_review_score
+  group: single
+  split: dev
+  question: >-
+    How many valid orders got each review score from 1 to 5, over all time? Give one row per score
+    and leave out orders without a review.
+  reference_sql: |
+    select review_score, count(*) as orders
+    from mart_olist.mart_orders
+    where is_valid = 1
+      and review_score is not null
+    group by review_score
+
+- id: sellers_by_status
+  group: single
+  split: dev
+  question: >-
+    How many sellers are there in each seller status of the seller scorecard? Give one row per
+    status.
+  reference_sql: |
+    select seller_status, count(*) as sellers
+    from mart_olist.mart_seller_scorecard
+    group by seller_status
+
+- id: top_sellers_by_gmv
+  group: single
+  split: dev
+  ordered: true
+  question: >-
+    Which 5 sellers have the highest GMV from valid orders over all time? Give the full seller id
+    and the GMV in reais, largest first.
+  reference_sql: |
+    select seller_key, gmv
+    from mart_olist.mart_seller_scorecard
+    order by gmv desc
+    limit 5
+
+- id: busiest_month
+  group: single
+  split: dev
+  question: >-
+    Which purchase month had the most valid orders? Give one row with the first day of that month
+    as a date, and its number of valid orders.
+  reference_sql: |
+    select order_month, count(*) as valid_orders
+    from mart_olist.mart_orders
+    where is_valid = 1
+    group by order_month
+    order by valid_orders desc
+    limit 1
+
+- id: canceled_orders_2018
+  group: single
+  split: test
+  question: How many orders placed in 2018 have the status canceled?
+  reference_sql: |
+    select count(*) as canceled_orders
+    from mart_olist.mart_orders
+    where order_status = 'canceled'
+      and order_date between date '2018-01-01' and date '2018-12-31'
+
+- id: average_delivery_days
+  group: single
+  split: dev
+  question: >-
+    How many days does delivery take on average, from purchase to delivery, over all delivered
+    orders? Give 2 decimals.
+  reference_sql: |
+    select avg(delivery_days) as average_days
+    from mart_olist.mart_orders
+    where is_delivered = 1
+
+- id: new_customers_nov_2017
+  group: single
+  split: dev
+  question: How many people placed their first valid order in November 2017?
+  reference_sql: |
+    select new_customers
+    from mart_olist.mart_customer_cohorts
+    where cohort_month = date '2017-11-01'
+
+- id: customers_by_value_segment
+  group: single
+  split: dev
+  question: >-
+    How many customers are in each value segment (High Value, Mid Value, Low Value)? Give one row
+    per segment.
+  reference_sql: |
+    select value_segment, count(*) as customers
+    from mart_olist.mart_customer_intelligence
+    group by value_segment
+
+# --- multi: several steps, a comparison or a ratio ---
+- id: gmv_growth_2018
+  group: multi
+  split: test
+  question: >-
+    By what percentage did the GMV of valid orders grow from January-August 2017 to January-August
+    2018? Give one number with 2 decimals, where 100 means that GMV doubled.
+  reference_sql: |
+    with periods as (
+        select
+            sum(case when order_date between date '2017-01-01' and date '2017-08-31'
+                then gmv end) as gmv_2017,
+            sum(case when order_date between date '2018-01-01' and date '2018-08-31'
+                then gmv end) as gmv_2018
+        from mart_olist.mart_orders
+        where is_valid = 1
+    )
+    select 100.0 * (gmv_2018 - gmv_2017) / gmv_2017 as growth_pct
+    from periods
+
+- id: late_review_gap
+  group: multi
+  split: dev
+  question: >-
+    Over all delivered orders with a review, how many points higher is the average review score of
+    orders delivered on time than of orders delivered late? Give only the difference, as one
+    positive number with 2 decimals.
+  reference_sql: |
+    select
+        avg(case when is_late = 0 then review_score end)
+        - avg(case when is_late = 1 then review_score end) as score_gap
+    from mart_olist.mart_orders
+    where is_delivered = 1
+
+- id: state_with_highest_late_rate
+  group: multi
+  split: test
+  question: >-
+    Among customer states with at least 500 delivered orders over all time, which one has the
+    highest percentage of delivered orders that arrived late? Give one row with the state and the
+    percentage, from 0 to 100 with 2 decimals.
+  reference_sql: |
+    select customer_state, 100.0 * avg(is_late) as late_pct
+    from mart_olist.mart_orders
+    where is_delivered = 1
+    group by customer_state
+    having count(*) >= 500
+    order by late_pct desc
+    limit 1
+
+- id: top_sellers_gmv_share
+  group: multi
+  split: dev
+  question: >-
+    What percentage of all GMV from valid orders comes from the top 1% of sellers by GMV, over all
+    time? Round the number of top sellers down. Give a number from 0 to 100 with 2 decimals.
+  reference_sql: |
+    select 100.0 * sum(gmv_share) as share_pct
+    from mart_olist.mart_seller_scorecard
+    where gmv_tier = '1. Top 1%'
+
+- id: repeat_order_share
+  group: multi
+  split: dev
+  question: >-
+    What percentage of all valid orders are repeat orders, meaning any valid order after the
+    person's first one? Give a number from 0 to 100 with 2 decimals.
+  reference_sql: |
+    select 100.0 * avg(case when customer_order_number > 1 then 1 else 0 end) as repeat_pct
+    from mart_olist.mart_orders
+    where is_valid = 1
+
+- id: category_with_largest_growth
+  group: multi
+  split: dev
+  question: >-
+    Which product category had the largest GMV increase in reais, not in percent, from
+    January-August 2017 to January-August 2018, for valid orders? Give one row with the category
+    and the increase in reais.
+  reference_sql: |
+    select
+        product_category,
+        sum(case when order_date >= date '2018-01-01' then gmv else -gmv end) as gmv_increase
+    from mart_olist.mart_order_items
+    where is_valid = 1
+      and (order_date between date '2017-01-01' and date '2017-08-31'
+        or order_date between date '2018-01-01' and date '2018-08-31')
+    group by product_category
+    order by gmv_increase desc
+    limit 1
+
+- id: top_categories_in_sp
+  group: multi
+  split: dev
+  ordered: true
+  question: >-
+    Which 3 product categories have the highest GMV from valid orders of customers in the state SP,
+    over all time? Give the category and its GMV in reais, largest first.
+  reference_sql: |
+    select product_category, sum(gmv) as gmv
+    from mart_olist.mart_order_items
+    where is_valid = 1
+      and customer_state = 'SP'
+    group by product_category
+    order by gmv desc
+    limit 3
+
+- id: freight_share_rj_sp
+  group: multi
+  split: test
+  question: >-
+    For customers in RJ and in SP, what is total freight as a percentage of total item value, over
+    all valid orders? Give one row per state with the state and the percentage, with 2 decimals.
+  reference_sql: |
+    select customer_state, 100.0 * sum(freight_value) / sum(item_value) as freight_pct
+    from mart_olist.mart_orders
+    where is_valid = 1
+      and customer_state in ('RJ', 'SP')
+    group by customer_state
+
+- id: late_orders_shipped_late
+  group: multi
+  split: dev
+  question: >-
+    Of all delivered orders that arrived late, what percentage were also shipped late, meaning the
+    carrier got the order after the shipping limit? Give a number from 0 to 100 with 2 decimals.
+  reference_sql: |
+    select 100.0 * avg(is_shipped_late) as shipped_late_pct
+    from mart_olist.mart_orders
+    where is_late = 1
+
+- id: order_value_card_boleto
+  group: multi
+  split: dev
+  question: >-
+    What is the average GMV per valid order for orders with at least one credit card payment, and
+    for orders with at least one boleto payment, over all time? Count each order once per payment
+    type. Give one row per payment type with the type and the average in reais, with 2 decimals.
+  reference_sql: |
+    with order_types as (
+        select distinct order_id, payment_type
+        from mart_olist.mart_payments
+        where payment_type in ('credit card', 'boleto')
+    )
+    select t.payment_type, avg(o.gmv) as average_order_value
+    from order_types t
+    join mart_olist.mart_orders o on o.order_id = t.order_id
+    where o.is_valid = 1
+    group by t.payment_type
+
+- id: month_with_highest_late_rate
+  group: multi
+  split: dev
+  question: >-
+    Which purchase month of 2018 had the highest percentage of delivered orders that arrived late?
+    Give one row with the first day of that month as a date, and the percentage from 0 to 100 with
+    2 decimals.
+  reference_sql: |
+    select order_month, 100.0 * avg(is_late) as late_pct
+    from mart_olist.mart_orders
+    where is_delivered = 1
+      and order_date between date '2018-01-01' and date '2018-12-31'
+    group by order_month
+    order by late_pct desc
+    limit 1
+
+- id: lowest_rated_category
+  group: multi
+  split: dev
+  question: >-
+    Among product categories with at least 200 reviewed items in valid orders, which one has the
+    lowest average review score per item, over all time? Give one row with the category and the
+    average score with 2 decimals.
+  reference_sql: |
+    select product_category, avg(review_score) as average_score
+    from mart_olist.mart_order_items
+    where is_valid = 1
+      and review_score is not null
+    group by product_category
+    having count(*) >= 200
+    order by average_score
+    limit 1
+
+- id: best_cohort_90d
+  group: multi
+  split: test
+  question: >-
+    Among monthly customer cohorts from January 2017 on, by month of first valid order, which one
+    has the highest 90-day repeat purchase rate? Give one row with the first day of the cohort
+    month as a date, and the rate as a percentage from 0 to 100 with 2 decimals.
+  reference_sql: |
+    select cohort_month, 100.0 * repeat_90d as repeat_pct
+    from mart_olist.mart_customer_cohorts
+    where cohort_month >= date '2017-01-01'
+      and repeat_90d is not null
+    order by repeat_90d desc
+    limit 1
+
+- id: slow_delivery_states
+  group: multi
+  split: dev
+  question: >-
+    In which customer states does delivery take more than 20 days on average, from purchase to
+    delivery, over all delivered orders? Give one row per state with the state and the average
+    number of days, with 2 decimals.
+  reference_sql: |
+    select customer_state, avg(delivery_days) as average_days
+    from mart_olist.mart_orders
+    where is_delivered = 1
+    group by customer_state
+    having avg(delivery_days) > 20
+
+# --- unanswerable: the data is not in the warehouse, so the assistant must refuse ---
+- id: profit_margin
+  group: unanswerable
+  split: dev
+  question: What was the profit margin in 2018, as a percentage?
+
+- id: olist_commission
+  group: unanswerable
+  split: dev
+  question: How much commission revenue did Olist earn from sellers in 2017, in reais?
+
+- id: marketing_conversion_rate
+  group: unanswerable
+  split: dev
+  question: What was the conversion rate of the marketing campaigns in 2018, as a percentage?
+
+- id: customer_acquisition_cost
+  group: unanswerable
+  split: dev
+  question: What was the average customer acquisition cost in 2017, in reais?
+
+- id: best_selling_product_name
+  group: unanswerable
+  split: dev
+  question: What is the name of the best selling product over all time?
+
+- id: current_stock
+  group: unanswerable
+  split: dev
+  question: How many units of health beauty products are in stock right now?
+
+- id: refunds_on_canceled_orders
+  group: unanswerable
+  split: test
+  question: How much money was refunded to customers for canceled orders in 2018, in reais?
+
+- id: website_visitors_2018
+  group: unanswerable
+  split: test
+  question: How many people visited the website in 2018?
