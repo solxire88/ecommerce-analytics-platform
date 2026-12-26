@@ -139,7 +139,11 @@ def evaluate(monkeypatch, tmp_path, warehouse):
         monkeypatch.setattr(runner, "RESULTS_DIR", tmp_path / "results")
         code = runner.main(["--model", "ollama:a/b:3b", *options])
         files = list((tmp_path / "results").glob("*"))
-        saved = yaml.safe_load(files[0].read_text(encoding="utf-8")) if files else None
+        # a rerun can leave a .previous or .partial copy next to the results file,
+        # and glob gives no fixed order
+        current = [f for f in files if f.suffixes == [".yaml"]]
+        assert len(current) <= 1
+        saved = yaml.safe_load(current[0].read_text(encoding="utf-8")) if current else None
         return code, model, saved, [f.name for f in files]
 
     return start
