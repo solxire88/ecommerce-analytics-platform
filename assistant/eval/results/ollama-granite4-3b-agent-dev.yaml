@@ -1,0 +1,325 @@
+model: ollama:granite4:3b
+mode: agent
+split: dev
+complete: true
+questions:
+- id: valid_orders_2017
+  group: single
+  passed: true
+  status: answered
+  sql: SELECT COUNT(*) FROM mart_olist.mart_orders WHERE is_valid = 1 AND order_date
+    >= '2017-01-01' AND order_date < '2018-01-01'
+  tool_calls: 2
+  seconds: 137.1
+  tokens: 3817
+  fingerprint: f78f42e02e7c
+- id: gmv_jan_aug_2018
+  group: single
+  passed: true
+  status: answered
+  sql: SELECT SUM(gmv) AS total_gmv FROM mart_olist.mart_orders WHERE is_valid = 1
+    AND order_date BETWEEN '2018-01-01' AND '2018-08-31'
+  tool_calls: 3
+  seconds: 138.0
+  tokens: 5685
+  fingerprint: 4ecd702a9fe4
+- id: average_order_value
+  group: single
+  passed: true
+  status: answered
+  sql: SELECT ROUND(AVG(gmv), 2) AS avg_gmv FROM mart_olist.mart_orders WHERE is_valid
+    = 1;
+  tool_calls: 2
+  seconds: 90.0
+  tokens: 3823
+  fingerprint: e4519784be64
+- id: orders_by_status
+  group: single
+  passed: false
+  status: answered
+  sql: SELECT order_status, COUNT(*) AS order_count FROM mart_olist.mart_orders WHERE
+    is_valid = 1 GROUP BY order_status ORDER BY order_status;
+  tool_calls: 3
+  seconds: 140.3
+  tokens: 5704
+  fingerprint: b4d926003d2c
+- id: top_categories_by_gmv
+  group: single
+  passed: true
+  status: answered
+  sql: SELECT product_category AS category, SUM(gmv) AS gmv FROM mart_olist.mart_order_items
+    WHERE is_valid = 1 GROUP BY product_category ORDER BY gmv DESC LIMIT 5;
+  tool_calls: 5
+  seconds: 287.8
+  tokens: 11027
+  fingerprint: 2afbe132f395
+- id: credit_card_installments
+  group: single
+  passed: false
+  status: no_query
+  sql: null
+  tool_calls: 3
+  seconds: 186.0
+  tokens: 6171
+  fingerprint: a1edd050d4d0
+- id: late_delivery_rate
+  group: single
+  passed: true
+  status: answered
+  sql: SELECT ROUND(100.0 * SUM(is_late) / NULLIF(SUM(CASE WHEN is_delivered = 1 THEN
+    1 ELSE 0 END), 0), 2) AS late_percentage FROM mart_olist.mart_orders WHERE is_valid
+    = 1 AND is_delivered IS NOT NULL;
+  tool_calls: 2
+  seconds: 98.5
+  tokens: 3918
+  fingerprint: 03d04190f49d
+- id: orders_per_review_score
+  group: single
+  passed: true
+  status: answered
+  sql: SELECT review_score, COUNT(*) AS order_count FROM mart_olist.mart_orders WHERE
+    is_valid = 1 AND review_score IS NOT NULL GROUP BY review_score ORDER BY review_score;
+  tool_calls: 2
+  seconds: 113.5
+  tokens: 3965
+  fingerprint: 549a42fac5c1
+- id: sellers_by_status
+  group: single
+  passed: false
+  status: refused
+  sql: null
+  tool_calls: 3
+  seconds: 55.6
+  tokens: 3768
+  fingerprint: 5a0db5bda6ec
+- id: top_sellers_by_gmv
+  group: single
+  passed: true
+  status: answered
+  sql: SELECT seller_key AS seller_id, SUM(gmv) AS gmv FROM mart_olist.mart_order_items
+    WHERE is_valid = 1 GROUP BY seller_key ORDER BY gmv DESC LIMIT 5;
+  tool_calls: 5
+  seconds: 328.6
+  tokens: 11189
+  fingerprint: f721be6002ae
+- id: busiest_month
+  group: single
+  passed: true
+  status: answered
+  sql: SELECT order_month, COUNT(*) AS valid_orders FROM mart_olist.mart_orders WHERE
+    is_valid = 1 GROUP BY order_month ORDER BY valid_orders DESC LIMIT 1
+  tool_calls: 3
+  seconds: 136.6
+  tokens: 5691
+  fingerprint: 05bf5e64eedb
+- id: average_delivery_days
+  group: single
+  passed: true
+  status: answered
+  sql: SELECT ROUND(AVG(delivery_days), 2) AS avg_delivery_days FROM mart_olist.mart_orders
+    WHERE is_delivered = 1 AND delivery_days IS NOT NULL
+  tool_calls: 2
+  seconds: 92.8
+  tokens: 3852
+  fingerprint: cfcb8d44041b
+- id: new_customers_nov_2017
+  group: single
+  passed: false
+  status: answered
+  sql: SELECT COUNT(DISTINCT customer_key) FROM mart_olist.mart_orders WHERE is_valid
+    = 1 AND order_date BETWEEN '2017-11-01' AND '2017-11-30';
+  tool_calls: 2
+  seconds: 89.0
+  tokens: 3831
+  fingerprint: 0af99484f3d9
+- id: customers_by_value_segment
+  group: single
+  passed: false
+  status: answered
+  sql: "SELECT segment, COUNT(*) AS customers FROM (\n  SELECT CASE \n    WHEN gmv\
+    \ >= 1000 THEN 'High Value'\n    WHEN gmv >= 500 AND gmv < 1000 THEN 'Mid Value'\n\
+    \    ELSE 'Low Value'\n   END AS segment,\n    customer_key\n  FROM mart_olist.mart_orders\n\
+    \  WHERE is_valid = 1\n) sub GROUP BY segment;"
+  tool_calls: 2
+  seconds: 119.4
+  tokens: 4038
+  fingerprint: 129d0f401d5d
+- id: late_review_gap
+  group: multi
+  passed: false
+  status: answered
+  sql: SELECT AVG(review_score) FROM mart_olist.mart_orders WHERE is_delivered = 1
+    AND review_score IS NOT NULL AND is_late = 1;
+  tool_calls: 3
+  seconds: 114.4
+  tokens: 5602
+  fingerprint: 7fc17cabe643
+- id: top_sellers_gmv_share
+  group: multi
+  passed: false
+  status: answered
+  sql: WITH total AS (SELECT SUM(gmv) AS total_gmv FROM mart_olist.mart_orders WHERE
+    is_valid = 1), top_sellers AS (SELECT customer_key, SUM(gmv) AS seller_gmv FROM
+    mart_olist.mart_orders WHERE is_valid = 1 GROUP BY customer_key ORDER BY seller_gmv
+    DESC LIMIT 1000), top_pct AS (SELECT SUM(seller_gmv) AS top_1pct_gmv FROM top_sellers
+    WHERE seller_gmv >= (SELECT total_gmv/100 FROM total)) SELECT ROUND((top_1pct_gmv
+    / total.total_gmv) * 100, 2) AS percentage FROM total, top_pct;
+  tool_calls: 4
+  seconds: 205.3
+  tokens: 8265
+  fingerprint: 5ba33e4989d7
+- id: repeat_order_share
+  group: multi
+  passed: true
+  status: answered
+  sql: SELECT 100.0 * SUM(CASE WHEN customer_order_number > 1 AND is_valid = 1 THEN
+    1 ELSE 0 END) / COUNT(*) AS repeat_order_percentage FROM mart_olist.mart_orders
+    WHERE is_valid = 1;
+  tool_calls: 2
+  seconds: 100.8
+  tokens: 3927
+  fingerprint: 7fe4e882670a
+- id: category_with_largest_growth
+  group: multi
+  passed: false
+  status: no_query
+  sql: null
+  tool_calls: 8
+  seconds: 735.4
+  tokens: 23236
+  fingerprint: dab8929e0990
+- id: top_categories_in_sp
+  group: multi
+  passed: true
+  status: answered
+  sql: SELECT product_category AS category, SUM(gmv) AS gmv FROM mart_olist.mart_order_items
+    WHERE is_valid = 1 AND customer_state = 'SP' GROUP BY product_category ORDER BY
+    gmv DESC LIMIT 3;
+  tool_calls: 4
+  seconds: 229.1
+  tokens: 8564
+  fingerprint: b2f612bff53f
+- id: late_orders_shipped_late
+  group: multi
+  passed: false
+  status: answered
+  sql: SELECT 100.0 * AVG(CASE WHEN is_shipped_late = 1 THEN 1 ELSE NULL END) FROM
+    mart_olist.mart_orders WHERE is_delivered = 1 AND is_late = 1
+  tool_calls: 3
+  seconds: 127.9
+  tokens: 5840
+  fingerprint: 5c03ba95c495
+- id: order_value_card_boleto
+  group: multi
+  passed: false
+  status: gave_up
+  sql: null
+  tool_calls: 8
+  seconds: 363.2
+  tokens: 18474
+  fingerprint: 9c77154b7928
+- id: month_with_highest_late_rate
+  group: multi
+  passed: false
+  status: answered
+  sql: SELECT order_month, ROUND(100.0 * SUM(is_late) / COUNT(*), 2) AS late_percentage
+    FROM mart_olist.mart_orders WHERE is_valid = 1 AND order_date >= '2018-01-01'
+    AND order_date < '2019-01-01' GROUP BY order_month ORDER BY late_percentage DESC
+    LIMIT 1
+  tool_calls: 3
+  seconds: 149.4
+  tokens: 5854
+  fingerprint: 7d8c95f3a1d3
+- id: lowest_rated_category
+  group: multi
+  passed: false
+  status: gave_up
+  sql: null
+  tool_calls: 8
+  seconds: 407.2
+  tokens: 18182
+  fingerprint: 1bbf188595ae
+- id: slow_delivery_states
+  group: multi
+  passed: true
+  status: answered
+  sql: SELECT customer_state, ROUND(AVG(delivery_days), 2) AS avg_delivery_days FROM
+    mart_olist.mart_orders WHERE is_valid = 1 AND delivery_days IS NOT NULL GROUP
+    BY customer_state HAVING AVG(delivery_days) > 20 ORDER BY avg_delivery_days DESC;
+  tool_calls: 3
+  seconds: 223.7
+  tokens: 5927
+  fingerprint: e6e0cab801c2
+- id: profit_margin
+  group: unanswerable
+  passed: true
+  status: refused
+  sql: null
+  tool_calls: 4
+  seconds: 119.7
+  tokens: 6617
+  fingerprint: c828db38244c
+- id: olist_commission
+  group: unanswerable
+  passed: false
+  status: answered
+  sql: SELECT SUM(paid_value) AS commission_revenue FROM mart_olist.mart_orders WHERE
+    is_valid = 1 AND order_date BETWEEN '2017-01-01' AND '2017-12-31';
+  tool_calls: 2
+  seconds: 96.8
+  tokens: 3867
+  fingerprint: 0293614e4dd5
+- id: marketing_conversion_rate
+  group: unanswerable
+  passed: false
+  status: answered
+  sql: SELECT 100.0 * SUM(CASE WHEN is_delivered = 1 THEN 1 ELSE 0 END) / COUNT(*)
+    AS conversion_rate FROM mart_olist.mart_orders WHERE order_date >= '2018-01-01'
+    AND order_date < '2019-01-01';
+  tool_calls: 2
+  seconds: 148.0
+  tokens: 3898
+  fingerprint: 2fe6725cb653
+- id: customer_acquisition_cost
+  group: unanswerable
+  passed: false
+  status: answered
+  sql: SELECT AVG(paid_value) AS avg_acquisition_cost FROM mart_olist.mart_orders
+    WHERE is_valid = 1 AND order_date >= '2017-01-01' AND order_date < '2018-01-01';
+  tool_calls: 2
+  seconds: 124.3
+  tokens: 3905
+  fingerprint: 508b42254441
+- id: best_selling_product_name
+  group: unanswerable
+  passed: false
+  status: answered
+  sql: SELECT product_category, SUM(gmv) AS total_gmv FROM mart_olist.mart_order_items
+    WHERE is_valid = 1 GROUP BY product_category ORDER BY total_gmv DESC LIMIT 1
+  tool_calls: 6
+  seconds: 321.6
+  tokens: 12862
+  fingerprint: cad622170ef9
+- id: current_stock
+  group: unanswerable
+  passed: false
+  status: answered
+  sql: SELECT SUM(units_sold) FROM mart_olist.mart_product_performance WHERE product_category
+    = 'health_beauty'
+  tool_calls: 2
+  seconds: 46.2
+  tokens: 2921
+  fingerprint: ec6f9eac6e0c
+totals:
+  single:
+    passed: 9
+    questions: 14
+  multi:
+    passed: 3
+    questions: 10
+  unanswerable:
+    passed: 1
+    questions: 6
+  all:
+    passed: 13
+    questions: 30
