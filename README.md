@@ -8,7 +8,7 @@ A feira is a Brazilian street market: many stalls, one place, and you can ask an
 
 ![Architecture](docs/images/architecture.svg)
 
-*Solid boxes are in the repo; dashed amber boxes are planned. A red triangle marks parts not yet run on a live GCP project (see [Status](#status)).*
+*Solid boxes are in the repo; dashed amber boxes are planned (see [Status](#status)).*
 
 ## Contents
 
