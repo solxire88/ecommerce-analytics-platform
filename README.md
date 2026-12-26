@@ -66,6 +66,8 @@ sequenceDiagram
 
 Every step is idempotent. Rerunning a date overwrites the same GCS path, and the BigQuery load replaces tables instead of appending.
 
+**Ask the data in plain language.** Separate from the daily run, Feira has an assistant that answers your questions and shows the SQL behind each answer: see [Ask the data](#ask-the-data).
+
 ## Tech stack
 
 | Layer | Tool | Role here |
