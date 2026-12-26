@@ -12,6 +12,7 @@
 Run locally: `make lint`, `make test`, `make dbt-parse`.
 
 ## Python tests (`tests/`)
+- `test_assistant_*.py`: the text-to-SQL assistant (SQL guard, tools, agent, command line, browser page, evaluation) with a scripted model, so no LLM is needed. Skipped when its packages are not installed.
 - `test_metabase_dashboard.py`: cards fit the grid, each query reads one existing mart, filters are declared and used.
 - `test_table_lists.py`: the table list and expected row counts match between the two scripts, the SQL schema and the dbt sources.
 - `test_postgres_to_gcs.py`: row-count tolerance (±2%), Parquet round trip, dry run does not touch GCS. Skipped when Google libraries are not installed.
